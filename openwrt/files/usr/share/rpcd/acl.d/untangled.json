@@ -10,7 +10,8 @@
         ],
         "uci": [
           "get",
-          "state"
+          "state",
+          "changes"
         ],
         "network.device": [
           "status"

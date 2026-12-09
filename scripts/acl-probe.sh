@@ -83,7 +83,11 @@ expect DENY  "file list /"                               $SID file list '{"path"
 expect DENY  "file remove /etc/rc.local (outside grants)" $SID file remove '{"path":"/etc/rc.local"}'
 echo "[admin: travel layer]"
 expect ALLOW "exec /etc/init.d/travelmate restart (absent -> NOT_FOUND ok)" $SID file exec '{"command":"/etc/init.d/travelmate","params":["restart"]}'
-expect DENY  "exec /etc/init.d/travelmate stop (not granted)" $SID file exec '{"command":"/etc/init.d/travelmate","params":["stop"]}'
+# When travelmate isn't installed, rpcd answers Not found before the ACL
+# verdict — probe the pure ACL gate instead (needs no binary).
+cmdaccess() { docker exec $C ubus call session access "{\"ubus_rpc_session\":\"$1\",\"scope\":\"file\",\"object\":\"$2\",\"function\":\"exec\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["access"])'; }
+[ "$(cmdaccess $SID '/etc/init.d/travelmate restart')" = True ]  && echo "  PASS  ALLOW acl-gate: travelmate restart" || { echo "  FAIL  acl-gate denies travelmate restart"; fail=1; }
+[ "$(cmdaccess $SID '/etc/init.d/travelmate stop')" = False ]    && echo "  PASS  DENY  acl-gate: travelmate stop" || { echo "  FAIL  acl-gate allows travelmate stop"; fail=1; }
 expect ALLOW "read travelmate runtime json (absent -> NOT_FOUND ok)" $SID file read '{"path":"/var/run/travelmate/trm_runtime.json"}'
 expect ALLOW "write /etc/config/untangled (travel state bootstrap)" $SID file write '{"path":"/etc/config/untangled","data":"","append":true}'
 expect DENY  "write /etc/config/untangled-evil (not the granted path)" $SID file write '{"path":"/etc/config/untangled-evil","data":"x"}'
