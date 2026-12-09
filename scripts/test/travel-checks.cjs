@@ -62,6 +62,15 @@ const CONF = `[Interface]\nPrivateKey = ${PRIV}\nAddress = 10.7.0.3/32\nDNS = 10
   st = await L.travelmate.loadTravelmate();
   ok('tm: toggle writes travelmate.enabled only', st.uplinks[0].enabled === false && dx('uci get wireless.' + st.uplinks[0].id + '.disabled') === '1');
 
+  // Modify in place: rename + keep the stored key (blank), then rename back so
+  // the byte-identical baseline below still holds.
+  await L.travelmate.modifyUplink(st, st.uplinks[1], { ssid: 'Hotel Lobby 5G', device: 'radio0', encryption: 'psk2', key: undefined });
+  const mod = dx('uci get wireless.trm_uplink1.ssid; uci get wireless.trm_uplink1.key; uci get travelmate.@uplink[0].ssid');
+  ok('tm: modify renames both paired sections and keeps the stored key', mod.replace(/\n/g, ' ') === 'Hotel Lobby 5G lobby-pass-123 Hotel Lobby 5G', mod);
+  st = await L.travelmate.loadTravelmate();
+  await L.travelmate.modifyUplink(st, st.uplinks.find((u) => u.ssid === 'Hotel Lobby 5G'), { ssid: 'Hotel Lobby', device: 'radio0', encryption: 'psk2', key: undefined });
+  st = await L.travelmate.loadTravelmate();
+
   await L.travelmate.setRepeaterEnabled(st, false);
   ok('tm: master switch writes trm_enabled', dx('uci get travelmate.global.trm_enabled') === '0');
   await L.travelmate.setRepeaterEnabled(st, true);

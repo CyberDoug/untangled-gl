@@ -50,6 +50,15 @@ config wifi-iface 'default_radio1'
 	option encryption 'psk2'
 	option key 'homepassword'
 EOT
+# libuci's canonical file format differs from the heredoc above (it writes a
+# leading blank line); rewrite the file through uci once so byte-identical
+# baselines taken later don't shift on the first real write. A same-value set
+# stages nothing, so flip a value and flip it back — both commits rewrite the
+# file in canonical form and the content ends up unchanged.
+uci set wireless.radio0.channel='2'
+uci commit wireless
+uci set wireless.radio0.channel='1'
+uci commit wireless
 # a second WAN and an IPv6 WAN for Dual WAN / IPv6 relay
 uci set network.wanb=interface
 uci set network.wanb.proto=dhcp
