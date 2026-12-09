@@ -104,10 +104,15 @@ export async function getPublicIp(): Promise<string | null> {
 export async function getWan(): Promise<WanStatus> {
   const dump = await call<any>('network.interface', 'dump');
   const list: any[] = dump?.interface ?? [];
+  // Prefer the literal `wan` only while it is up: on a travel router the live
+  // uplink is often a Wi-Fi client iface (trm_wwan/wwan) or USB tether while
+  // the wired wan sits dark — the uplink is whoever holds the default route.
+  const byName = list.find((i) => i.interface === 'wan');
   const w =
-    list.find((i) => i.interface === 'wan') ||
-    list.find((i) => Array.isArray(i.route) && i.route.some((r: any) => r.target === '0.0.0.0' || r.target === '::')) ||
-    list.find((i) => i.interface !== 'loopback' && i.up);
+    (byName?.up ? byName : null) ||
+    list.find((i) => i.up && Array.isArray(i.route) && i.route.some((r: any) => r.target === '0.0.0.0' || r.target === '::')) ||
+    list.find((i) => i.interface !== 'loopback' && i.up) ||
+    byName;
   if (!w) return { up: false, proto: '?', device: '', ipv4: null, gateway: null, dns: [], uptimeSec: 0 };
   return {
     up: !!w.up,
