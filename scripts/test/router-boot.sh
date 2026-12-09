@@ -27,6 +27,12 @@ docker cp "$ROOT/openwrt/files/usr/share/rpcd/acl.d/untangled.json" "$N:/usr/sha
 docker cp "$ROOT/openwrt/files/www/untangled-home.html" "$N:/www/"
 docker exec "$N" sh /root/router-seed.sh >/dev/null
 
-CODE=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$P/untangled/" || true)
+# Boot time varies with host load; poll up to a minute instead of failing hard.
+CODE=000
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  CODE=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$P/untangled/" || true)
+  [ "$CODE" = 200 ] && break
+  sleep 5
+done
 echo "$N ($IP) app http $CODE"
 [ "$CODE" = 200 ]
