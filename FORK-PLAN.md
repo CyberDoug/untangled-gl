@@ -61,7 +61,7 @@ styling in UF-4), Playwright screenshot rigs (recreate as needed).
 | UF-0 | **Fork setup & audit** | Clone w/ `upstream` remote ✅ · build ✅ · ACL audit ✅ (table above) · run their mock/demo dev mode + `svelte-check` · read `openwrt/Makefile`, `docs/SECURITY.md`, mesh/check suites · map screen↔lib architecture | 🟡 in progress |
 | UF-1 | **ACL hardening** | Replace `uci:["*"]` with explicit config lists per feature group; move `rpc-sys.upgrade_*` + firmware file writes to opt-in `untangled-firmware` group; re-verify every screen still works against the narrowed ACL (their check suite + our live harness); document delta vs upstream | ⬜ |
 | UF-2 | **Port travel core (logic only)** | `wgparse`/`vpnctl`/`uplinks`/`redact` in `src/lib/` with their tests green under this repo's tooling; no UI yet; UCI txn discipline (apply{rollback}→verify→confirm) adopted for network/wireless/firewall writes | ⬜ |
-| UF-3 | **Travel screens** | (a) Saved uplinks: extend "Extend Wi-Fi" into Travelmate-backed priority list (scan→join→save/toggle/reorder/forget, AP survival); (b) VPN: `.conf` import w/ validation + profile list; (c) **Protect**: kill-switch state machine behind the same staged-apply/observe/confirm protocol D-09 specified — **per-step user approval required on HW**; (d) hotel-login mode; (e) honest status (handshake + fw4 ruleset + route verified) | ⬜ |
+| UF-3 | **Travel screens** | **Anchor: GL-style "Internet" landing page** (`docs/TRAVEL-DESIGN.md`) — four peer source cards (Repeater/Ethernet/Tethering/Cellular) with teach-don't-error empty states, Repeater card first-class. Then: (a) Repeater = Travelmate-backed saved-uplink priority list (scan→join→save/toggle/reorder/forget, AP survival), replacing upstream's single-shot "Extend Wi-Fi"; (b) VPN: `.conf` import w/ validation + profile list; (c) **Protect**: kill-switch state machine behind the same staged-apply/observe/confirm protocol D-09 specified — **per-step user approval required on HW**; (d) hotel-login mode; (e) honest status (handshake + fw4 ruleset + route verified) | ⬜ |
 | UF-4 | **AXT1800 fit & polish** | Verify radio naming/concurrent AP+STA flows on HW; no hardcoded `192.168.8.1`; optional GL-style theming pass; mobile nav audit | ⬜ |
 | UF-5 | **Packaging & release** | Build our package via upstream's `openwrt/Makefile` flow (keep name `untangled` vs rename — **open sub-decision**); signed feed or raw `.apk`; install/uninstall clean on VM then HW; decide upstream relationship (PR travel features back vs diverge) | ⬜ |
 
@@ -71,10 +71,17 @@ Same as `~/roamwrt/docs/dev-environment.md`:
 - **Dev VM** `roamwrt-dev` via `-R 2222` (currently down) — safe for writes
   with revert discipline. Note VM has no Wi-Fi PHY; "Extend Wi-Fi"/Travelmate
   flows need the seeded synthetic config or real HW.
-- **Slate AX** via `-R 2223` (currently down) — **`untangled-full` is already
-  installed on it** (it set `redirect_https=1`), so UF-0 field-testing can
-  start the moment the tunnel returns. Never modify without per-change
-  approval + stated recovery path. Backups: `~/roamwrt/.local/slate-backup-*`.
+- **Slate AX**: user **reflashed to GL.iNet stock firmware v4.8.5** (~2026-12-09)
+  — roamwrt R-03 realized. Everything deployed in sessions #8b/#9 (travelmate,
+  `/www/roam`, `untangled-full`, `roamwrt` login) is **gone**; config backups
+  survive at `~/roamwrt/.local/slate-backup-*`. GL 4.x is OpenWrt-21.02-based
+  (nginx + GL's own API; no `uhttpd-mod-ubus`/`rpcd-mod-luci` stack) → the fork
+  **cannot run on it**. That's fine for now: the GL panel is our living UX
+  reference (see `docs/TRAVEL-DESIGN.md` + `.local/GL-AXT1800-Admin-Panel.html`)
+  and UF-0…UF-3 development runs on the VM + mock. **Before HW validation
+  (late UF-3/UF-4) the router must go back to stock OpenWrt** (UD-5). Never
+  modify without per-change approval + stated recovery path (U-Boot web
+  recovery is the known-good path both directions).
 
 ## Open sub-decisions (user)
 
@@ -84,9 +91,11 @@ Same as `~/roamwrt/docs/dev-environment.md`:
 | UD-2 | Git remote for the fork (GitHub fork under user's account?) | GitHub fork — enables upstreaming pieces (UF-5) and CI. |
 | UD-3 | Track upstream (periodic merge) or hard-diverge? | Track: upstream is active (v0.1.19, Nov 2026) and beta-churning; our travel layer is additive, merge pain should be low. |
 | UD-4 | Upstream the ACL hardening (UF-1) as a PR regardless of fork fate? | Yes — benefits everyone, shrinks our diff. |
+| UD-5 | When to reflash the AXT1800 back to stock OpenWrt? | **Not yet.** Keep GL firmware as the UX reference while UF-0…UF-2 run on VM+mock; reflash (U-Boot web recovery, reversible) when UF-3 needs live radios. User's call on timing. |
 
 ## Session log
 
 | Date | Session | Summary |
 |---|---|---|
+| 2026-12-09 | F#2 | **Design anchor + HW state change.** User reports (a) AXT1800 reflashed to GL stock v4.8.5 (R-03 realized; prior deploys wiped; fork can't run on GL firmware — reflash deferred to UD-5); (b) fork must be optimized for GL travel-repeater UX, anchored on the GL Internet landing page (clone supplied → stashed untracked in `.local/`, verified token-free). Wrote `docs/TRAVEL-DESIGN.md` (card model, OpenWrt mapping, carry-over UX principles), reframed UF-3 around it, added UD-5. `.gitignore` +`.local/`. No code yet. |
 | 2026-12-09 | F#1 | Fork created (D-10). Clone @ `6acc3c2` v0.1.19, remote `upstream`, build verified, first-contact audit done (wildcard-uci + firmware-in-default-group flagged; file.exec scoping OK; no Travelmate/WG-import/kill-switch upstream). ADR-008 + FORK-PLAN written. No code changes yet; no router/VM touched. |
