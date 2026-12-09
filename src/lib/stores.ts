@@ -27,8 +27,9 @@ export interface SessionState {
 export const session = writable<SessionState>({ username: null });
 
 // ---- Hash routing (#screen-id) ---------------------------------------------
+// Travel fork: the GL.iNet-style Internet page is the landing screen.
 function currentHash(): string {
-  return location.hash.replace(/^#/, '') || 'map';
+  return location.hash.replace(/^#/, '') || 'internet';
 }
 export const route = writable<string>(currentHash());
 window.addEventListener('hashchange', () => route.set(currentHash()));

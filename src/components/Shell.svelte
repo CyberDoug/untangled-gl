@@ -15,6 +15,8 @@
   import PortForwarding from '../screens/PortForwarding.svelte';
   import ParentalControls from '../screens/ParentalControls.svelte';
   import ExtendWifi from '../screens/ExtendWifi.svelte';
+  import Internet from '../screens/Internet.svelte';
+  import TravelVpn from '../screens/TravelVpn.svelte';
   import NetworkProtection from '../screens/NetworkProtection.svelte';
   import Vpn from '../screens/Vpn.svelte';
   import Tailscale from '../screens/Tailscale.svelte';
@@ -43,6 +45,8 @@
 
   // Route id -> screen component. Unmapped ids fall back to Placeholder.
   const screens: Record<string, any> = {
+    internet: Internet,
+    travelvpn: TravelVpn,
     map: NetworkMap,
     devices: Devices,
     traffic: TrafficMonitor,

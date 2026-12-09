@@ -11,6 +11,13 @@ export interface NavGroup {
 
 export const nav: NavGroup[] = [
   {
+    label: 'Travel',
+    items: [
+      { id: 'internet', label: 'Internet', icon: 'i-wan' },
+      { id: 'travelvpn', label: 'VPN Protection', icon: 'i-shield' }
+    ]
+  },
+  {
     label: 'General',
     items: [
       { id: 'map', label: 'Network Map', icon: 'i-map' },
