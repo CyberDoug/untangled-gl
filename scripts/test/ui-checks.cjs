@@ -115,11 +115,13 @@ const flat = (s) => s.replace(/\n/g, ' | ');
   await pg.waitForFunction(() => { const x = document.querySelector('.page-head .btn'); return x && x.textContent.trim() === 'Re-run'; });
   ok('Doctor renders', (await pg.$$('table.clients tbody tr')).length >= 4, (await pg.textContent('.panel-h h2')).trim());
   dx('/etc/init.d/rpcd restart; sleep 2');
-  // force: after the rpcd restart the topbar status pill flaps (online/offline/
-  // checking), resizing and shifting the logout button — Playwright's
-  // stability wait then times out on loaded hosts. The button is clickable.
-  await pg.click('.topbar .tbtn:last-child', { force: true });
-  await pg.waitForTimeout(1500);
+  // Race, by design: the app's own status poll may notice the dead session
+  // first and sign itself out (ubus.ts denied()) — then the logout button is
+  // already gone. Click it if it is still there; either path must end at the
+  // login form, which is what this check is about.
+  const logoutBtn = await pg.$('.topbar .tbtn:last-child');
+  if (logoutBtn) await logoutBtn.click({ force: true }).catch(() => {});
+  await pg.waitForSelector('input[autocomplete="username"]', { timeout: 15000 }).catch(() => {});
   ok('logout works even when the session already expired', !!(await pg.$('input[autocomplete="username"]')));
   ok('no uncaught page errors', errs.length === 0, errs.join('; '));
   await b.close();
