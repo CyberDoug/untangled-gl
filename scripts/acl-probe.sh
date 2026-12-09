@@ -81,6 +81,16 @@ expect DENY  "write /etc/openvpn/../rc.local"            $SID file write '{"path
 expect DENY  "write /etc/openvpn/x.sh (not .ovpn)"       $SID file write '{"path":"/etc/openvpn/x.sh","data":"x"}'
 expect DENY  "file list /"                               $SID file list '{"path":"/"}'
 expect DENY  "file remove /etc/rc.local (outside grants)" $SID file remove '{"path":"/etc/rc.local"}'
+echo "[admin: travel layer]"
+expect ALLOW "exec /etc/init.d/travelmate restart (absent -> NOT_FOUND ok)" $SID file exec '{"command":"/etc/init.d/travelmate","params":["restart"]}'
+expect DENY  "exec /etc/init.d/travelmate stop (not granted)" $SID file exec '{"command":"/etc/init.d/travelmate","params":["stop"]}'
+expect ALLOW "read travelmate runtime json (absent -> NOT_FOUND ok)" $SID file read '{"path":"/var/run/travelmate/trm_runtime.json"}'
+expect ALLOW "write /etc/config/untangled (travel state bootstrap)" $SID file write '{"path":"/etc/config/untangled","data":"","append":true}'
+expect DENY  "write /etc/config/untangled-evil (not the granted path)" $SID file write '{"path":"/etc/config/untangled-evil","data":"x"}'
+expect ALLOW "uci get travelmate (absent -> NOT_FOUND ok)" $SID uci get '{"config":"travelmate"}'
+expect ALLOW "uci get untangled" $SID uci get '{"config":"untangled"}'
+expect_ubus ALLOW $SID luci.wireguard getWgInstances
+expect_ubus DENY $RO luci.wireguard getWgInstances
 echo "[admin: management-plane uci is excluded]"
 expect DENY  "uci get rpcd (logins/ACL bindings)"        $SID uci get '{"config":"rpcd"}'
 expect DENY  "uci set rpcd (grant self more access)"     $SID uci set '{"config":"rpcd","section":"@login[0]","values":{"username":"x"}}'
@@ -110,5 +120,5 @@ expect DENY  "ro: uci get network (PPPoE/WG keys)"       $RO uci get '{"config":
 expect DENY  "ro: file exec"                             $RO file exec '{"command":"/etc/init.d/cron","params":["restart"]}'
 expect DENY  "ro: file read crontab"                     $RO file read '{"path":"/etc/crontabs/root"}'
 expect DENY  "ro: uci set"                               $RO uci set '{"config":"system","section":"@system[0]","values":{"hostname":"x"}}'
-docker exec $C rm -f /etc/openvpn/x.ovpn
+docker exec $C rm -f /etc/openvpn/x.ovpn /etc/config/untangled
 [ $fail = 0 ] && echo "=== ALL ACL CHECKS PASSED on $C ===" || { echo "=== FAILURES on $C ==="; exit 1; }

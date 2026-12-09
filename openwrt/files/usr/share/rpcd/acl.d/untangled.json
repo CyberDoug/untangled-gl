@@ -51,6 +51,9 @@
           "status",
           "nodes"
         ],
+        "luci.wireguard": [
+          "getWgInstances"
+        ],
         "hostapd.*": [
           "get_clients"
         ]
@@ -96,6 +99,9 @@
           "read"
         ],
         "/etc/apk/repositories.d/untangled.list": [
+          "read"
+        ],
+        "/var/run/travelmate/trm_runtime.json": [
           "read"
         ]
       },
@@ -175,6 +181,12 @@
         ],
         "/etc/openvpn/*.ovpn": [
           "write"
+        ],
+        "/etc/config/untangled": [
+          "write"
+        ],
+        "/etc/init.d/travelmate restart": [
+          "exec"
         ],
         "/tmp/untangled-restore.tar.gz": [
           "write"
