@@ -7,8 +7,20 @@ decided entirely by the rpcd ACL the package installs:
 
 ## What the admin role can do
 
-- **UCI**: read and write any config. This is a router admin UI, so this is
-  the same breadth as a full LuCI install.
+- **UCI**: read and write only the configs the UI actually manages
+  (`network`, `wireless`, `dhcp`, `firewall`, `system`, `uhttpd`, `mwan3`,
+  `sqm`, `ddns`, `upnpd`, `openvpn`, `minidlna`, `ksmbd`, `samba4`,
+  `adblock`, `banip`, `adguardhome`, `travelmate`, `untangled`).
+  Management-plane configs are deliberately **not** granted: a session scoped
+  to this role cannot read or edit `rpcd` (logins and ACL bindings),
+  `dropbear` (SSH) or `luci`. Note this only constrains dedicated scoped
+  logins (`uci set rpcd.<name>=login` with `read`/`write` lists naming these
+  roles); a session logged in as **root** holds every ACL group installed on
+  the router regardless of this file.
+- **Firmware flashing** (`rpc-sys upgrade_*`, staging `/tmp/firmware.img`)
+  lives in the separate opt-in `untangled-firmware` role, so a scoped login
+  can administer the router without being able to reflash it. Root sessions
+  keep the Firmware screen as before.
 - **Files and commands**: only an explicit allow-list. Every `file.read`,
   `file.write` and `file.exec` grant names an exact path or command line,
   e.g. `/etc/init.d/sqm restart`,
@@ -28,7 +40,8 @@ decided entirely by the rpcd ACL the package installs:
   packages still come from the signed feed, which the router verifies as it
   does on the command line. There is no general install or remove.
 - **rpc-sys**: only `upgrade_test`, `upgrade_start`, `upgrade_clean`
-  (firmware flashing). `factory` reset is not granted.
+  (firmware flashing), via the `untangled-firmware` role as described above.
+  `factory` reset is not granted to any role.
 - **cgi-io**: `upload` (firmware image / backup restore to fixed `/tmp`
   paths) and `download` (the backup archive) only.
 - **Other ubus writes**: `luci setPassword` (router password), `network

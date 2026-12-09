@@ -1,6 +1,6 @@
 {
   "untangled": {
-    "description": "UnTangled web interface - administrative access. uci is unrestricted (it is a router admin UI); file/exec grants are path-scoped to exactly what the UI calls.",
+    "description": "UnTangled web interface - administrative access. uci is limited to the configs the UI actually manages (management-plane configs such as rpcd, dropbear and luci are deliberately excluded); file/exec grants are path-scoped to exactly what the UI calls. Firmware flashing lives in the separate opt-in 'untangled-firmware' role.",
     "read": {
       "ubus": {
         "session": [
@@ -56,7 +56,25 @@
         ]
       },
       "uci": [
-        "*"
+        "adblock",
+        "adguardhome",
+        "banip",
+        "ddns",
+        "dhcp",
+        "firewall",
+        "ksmbd",
+        "minidlna",
+        "mwan3",
+        "network",
+        "openvpn",
+        "samba4",
+        "sqm",
+        "system",
+        "travelmate",
+        "uhttpd",
+        "untangled",
+        "upnpd",
+        "wireless"
       ],
       "file": {
         "/etc/crontabs/root": [
@@ -112,11 +130,6 @@
           "up",
           "down"
         ],
-        "rpc-sys": [
-          "upgrade_test",
-          "upgrade_start",
-          "upgrade_clean"
-        ],
         "file": [
           "exec",
           "write"
@@ -136,16 +149,31 @@
         ]
       },
       "uci": [
-        "*"
+        "adblock",
+        "adguardhome",
+        "banip",
+        "ddns",
+        "dhcp",
+        "firewall",
+        "ksmbd",
+        "minidlna",
+        "mwan3",
+        "network",
+        "openvpn",
+        "samba4",
+        "sqm",
+        "system",
+        "travelmate",
+        "uhttpd",
+        "untangled",
+        "upnpd",
+        "wireless"
       ],
       "file": {
         "/etc/crontabs/root": [
           "write"
         ],
         "/etc/openvpn/*.ovpn": [
-          "write"
-        ],
-        "/tmp/firmware.img": [
           "write"
         ],
         "/tmp/untangled-restore.tar.gz": [
@@ -295,6 +323,24 @@
       },
       "cgi-io": {
         "upload": [
+          "write"
+        ]
+      }
+    }
+  },
+  "untangled-firmware": {
+    "description": "UnTangled - firmware flashing (opt-in). Grant alongside 'untangled' to enable the Firmware screen's flash path for a scoped login; root sessions hold every group anyway. Kept separate so a travel/least-privilege login cannot reflash the device.",
+    "read": {},
+    "write": {
+      "ubus": {
+        "rpc-sys": [
+          "upgrade_test",
+          "upgrade_start",
+          "upgrade_clean"
+        ]
+      },
+      "file": {
+        "/tmp/firmware.img": [
           "write"
         ]
       }
