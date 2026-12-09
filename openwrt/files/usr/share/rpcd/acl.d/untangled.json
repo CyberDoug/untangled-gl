@@ -189,6 +189,18 @@
         "/etc/init.d/travelmate restart": [
           "exec"
         ],
+        "/usr/bin/apk add kmod-usb-net-rndis kmod-usb-net-cdc-ncm kmod-usb-net-ipheth usbmuxd libimobiledevice-utils": [
+          "exec"
+        ],
+        "/bin/opkg install kmod-usb-net-rndis kmod-usb-net-cdc-ncm kmod-usb-net-ipheth usbmuxd libimobiledevice-utils": [
+          "exec"
+        ],
+        "/usr/bin/apk add uqmi kmod-usb-net-qmi-wwan umbim kmod-usb-net-cdc-mbim": [
+          "exec"
+        ],
+        "/bin/opkg install uqmi kmod-usb-net-qmi-wwan umbim kmod-usb-net-cdc-mbim": [
+          "exec"
+        ],
         "/tmp/untangled-restore.tar.gz": [
           "write"
         ],

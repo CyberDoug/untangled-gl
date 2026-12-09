@@ -88,6 +88,10 @@ expect ALLOW "exec /etc/init.d/travelmate restart (absent -> NOT_FOUND ok)" $SID
 cmdaccess() { docker exec $C ubus call session access "{\"ubus_rpc_session\":\"$1\",\"scope\":\"file\",\"object\":\"$2\",\"function\":\"exec\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["access"])'; }
 [ "$(cmdaccess $SID '/etc/init.d/travelmate restart')" = True ]  && echo "  PASS  ALLOW acl-gate: travelmate restart" || { echo "  FAIL  acl-gate denies travelmate restart"; fail=1; }
 [ "$(cmdaccess $SID '/etc/init.d/travelmate stop')" = False ]    && echo "  PASS  DENY  acl-gate: travelmate stop" || { echo "  FAIL  acl-gate allows travelmate stop"; fail=1; }
+[ "$(cmdaccess $SID '/usr/bin/apk add kmod-usb-net-rndis kmod-usb-net-cdc-ncm kmod-usb-net-ipheth usbmuxd libimobiledevice-utils')" = True ] && echo "  PASS  ALLOW acl-gate: tether driver bundle (apk)" || { echo "  FAIL  acl-gate denies tether bundle"; fail=1; }
+[ "$(cmdaccess $SID '/bin/opkg install kmod-usb-net-rndis kmod-usb-net-cdc-ncm kmod-usb-net-ipheth usbmuxd libimobiledevice-utils')" = True ] && echo "  PASS  ALLOW acl-gate: tether driver bundle (opkg)" || { echo "  FAIL  acl-gate denies tether bundle (opkg)"; fail=1; }
+[ "$(cmdaccess $SID '/usr/bin/apk add kmod-usb-net-rndis nmap')" = False ] && echo "  PASS  DENY  acl-gate: apk add with an extra package" || { echo "  FAIL  acl-gate allows arbitrary apk add"; fail=1; }
+[ "$(cmdaccess $SID '/usr/bin/apk add uqmi kmod-usb-net-qmi-wwan umbim kmod-usb-net-cdc-mbim')" = True ] && echo "  PASS  ALLOW acl-gate: modem driver bundle (apk)" || { echo "  FAIL  acl-gate denies modem bundle"; fail=1; }
 expect ALLOW "read travelmate runtime json (absent -> NOT_FOUND ok)" $SID file read '{"path":"/var/run/travelmate/trm_runtime.json"}'
 expect ALLOW "write /etc/config/untangled (travel state bootstrap)" $SID file write '{"path":"/etc/config/untangled","data":"","append":true}'
 expect DENY  "write /etc/config/untangled-evil (not the granted path)" $SID file write '{"path":"/etc/config/untangled-evil","data":"x"}'

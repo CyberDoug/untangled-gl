@@ -128,6 +128,12 @@ const CONF = `[Interface]\nPrivateKey = ${PRIV}\nAddress = 10.7.0.3/32\nDNS = 10
   ok('vpn: delete removes iface + peers + metadata', view.profiles.length === 0 && clean === '0', 'twg refs: ' + clean);
   ok('vpn: firewall + dhcp byte-identical after full cycle', fwdhcp() === fwdhcpBase, fwdhcp() + ' vs ' + fwdhcpBase);
 
+  // ---- driver preflight (read-only on the container) ------------------------
+  const pf = await L.preflight.getPreflight();
+  ok('preflight: package manager detected, tether drivers reported missing',
+    pf.known && pf.mgr !== null && pf.tetherMissing.length === 5 && !pf.android.ready,
+    `${pf.mgr} missing=${pf.tetherMissing.length}`);
+
   console.log(res.every(Boolean) ? '=== ALL TRAVEL CHECKS PASSED ===' : '=== SOME TRAVEL CHECKS FAILED ===');
   process.exit(res.every(Boolean) ? 0 : 1);
 })().catch((e) => { console.log('SCRIPT FAIL', e.message?.split('\n')[0] ?? e); process.exit(1); });

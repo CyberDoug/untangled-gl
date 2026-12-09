@@ -11,3 +11,4 @@ export * as usb from '../../src/lib/usb';
 export * as validate from '../../src/lib/validate';
 export * as travelmate from '../../src/lib/travelmate';
 export * as travelvpn from '../../src/lib/travelvpn';
+export * as preflight from '../../src/lib/preflight';
