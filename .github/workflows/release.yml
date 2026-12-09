@@ -159,6 +159,14 @@ jobs:
           cp -r "$FEED_DIR"/. "out/$SLOT/feed/"
           find "$FEED_DIR" -type f \( -name 'untangled*.ipk' -o -name 'untangled*.apk' \) \
             -exec cp -v {} "out/$SLOT/pkgs/" \;
+          # The snapshot leg emits the SAME filenames as the 25.12 apk leg;
+          # unsuffixed, whichever uploads last would silently own the release
+          # asset name. Make snapshot builds unambiguous.
+          if [ "$SLOT" = apk-snapshot ]; then
+            for f in "out/$SLOT/pkgs"/*.apk; do
+              mv "$f" "${f%.apk}-snapshot.apk"
+            done
+          fi
           # Signing is silent when the secrets are absent (the SDK just builds
           # unsigned, or apk signs with a throwaway key). Surface that in the run
           # summary so an unsigned release never ships unnoticed.
