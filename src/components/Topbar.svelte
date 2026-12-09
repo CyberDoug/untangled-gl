@@ -48,7 +48,14 @@
   <button class="tbtn" id="cmdBtn" on:click={() => paletteOpen.set(true)} aria-label="Search">
     <Icon name="i-search" /><span class="lbltxt">Search</span><kbd class="kbd">⌘K</kbd>
   </button>
-  <span class="pill"><span class="dot" class:down={wanUp === false || netOk === false}></span> {wanUp === null ? 'Checking…' : !wanUp ? 'Internet offline' : netOk === false ? 'Portal sign-in needed' : 'Internet online'}</span>
+  {#if wanUp && netOk === false}
+    <!-- Walled uplink: open a plain-HTTP canary so the hotel portal can
+         intercept and show its sign-in page on THIS device. -->
+    <a class="pill" href="http://neverssl.com" target="_blank" rel="noopener" title="Open a plain-HTTP page so the hotel portal can redirect you to its sign-in">
+      <span class="dot down"></span> Portal sign-in needed ↗</a>
+  {:else}
+    <span class="pill"><span class="dot" class:down={wanUp === false}></span> {wanUp === null ? 'Checking…' : wanUp ? 'Internet online' : 'Internet offline'}</span>
+  {/if}
   <button class="tbtn icbtn" on:click={toggleTheme} aria-label="Toggle theme">
     <Icon name={$theme === 'dark' ? 'i-sun' : 'i-moon'} />
   </button>
