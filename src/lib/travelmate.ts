@@ -179,6 +179,7 @@ export async function addUplink(st: TravelmateState, input: UplinkInput): Promis
   };
   if (input.bssid) wifiValues.bssid = input.bssid;
   if (input.key) wifiValues.key = input.key;
+  if (input.macaddr) wifiValues.macaddr = input.macaddr.toLowerCase();
   const tmValues: Record<string, string | string[]> = {
     device: input.device,
     ssid: input.ssid,
@@ -225,12 +226,14 @@ export async function modifyUplink(
   };
   if (input.key) values.key = input.key;
   if (input.bssid) values.bssid = input.bssid;
+  if (input.macaddr) values.macaddr = input.macaddr.toLowerCase();
   const ops: UciStageOp[] = [{ op: 'set', config: 'wireless', section: u.id, values }];
 
   const open = input.encryption === 'none' || input.encryption === 'owe';
   const stale: string[] = [];
   if (!input.bssid && wifi['bssid']) stale.push('bssid');
   if (open && wifi['key']) stale.push('key');
+  if (!input.macaddr && wifi['macaddr']) stale.push('macaddr'); // back to factory
   if (stale.length) ops.push({ op: 'delete', config: 'wireless', section: u.id, options: stale });
 
   // Keep the paired travelmate section's join signature in sync.

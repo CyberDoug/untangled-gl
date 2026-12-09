@@ -6,6 +6,7 @@ import {
   isDuplicateUplink,
   mapSavedUplinks,
   nextUplinkName,
+  randomMac,
 } from '../../src/lib/travel/uplinks';
 import type { UciSectionMap } from '../../src/lib/travel/types';
 
@@ -141,6 +142,18 @@ describe('computeWirelessOrder', () => {
   });
 });
 
+describe('randomMac', () => {
+  it('is a locally-administered unicast MAC every time', () => {
+    for (let i = 0; i < 50; i++) {
+      const m = randomMac();
+      expect(m).toMatch(/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/);
+      const b0 = parseInt(m.slice(0, 2), 16);
+      expect(b0 & 0x02).toBe(0x02); // locally administered
+      expect(b0 & 0x01).toBe(0x00); // unicast
+    }
+  });
+});
+
 describe('encryptionFromScan', () => {
   it.each([
     [{ enabled: false }, 'none'],
@@ -217,6 +230,18 @@ describe('UplinkInputSchema', () => {
       bssid: 'not-a-mac',
     });
     expect(r.success).toBe(false);
+  });
+
+  it('accepts a valid macaddr and rejects a malformed one', () => {
+    const okRes = UplinkInputSchema.safeParse({
+      ssid: 'X', device: 'radio0', encryption: 'none', macaddr: '02:11:22:33:44:55',
+    });
+    expect(okRes.success).toBe(true);
+    expect(okRes.success && okRes.data.macaddr).toBe('02:11:22:33:44:55');
+    const bad = UplinkInputSchema.safeParse({
+      ssid: 'X', device: 'radio0', encryption: 'none', macaddr: 'not-a-mac',
+    });
+    expect(bad.success).toBe(false);
   });
 
   it('rejects non-radioN device names', () => {

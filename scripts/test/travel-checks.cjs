@@ -50,9 +50,10 @@ const CONF = `[Interface]\nPrivateKey = ${PRIV}\nAddress = 10.7.0.3/32\nDNS = 10
   const disk1 = dx('uci get wireless.trm_uplink1.mode; uci get wireless.trm_uplink1.disabled; uci get wireless.trm_uplink1.network; uci get travelmate.@uplink[0].enabled');
   ok('tm: add creates paired sections (sta, disabled, trm_wwan, enabled)', st.uplinks.length === 1 && disk1.replace(/\n/g, ' ') === 'sta 1 trm_wwan 1', disk1);
 
-  await L.travelmate.addUplink(st, { ssid: 'HomeNet', device: 'radio1', encryption: 'sae', key: 'home-pass-456' });
+  await L.travelmate.addUplink(st, { ssid: 'HomeNet', device: 'radio1', encryption: 'sae', key: 'home-pass-456', macaddr: '02:AA:BB:CC:DD:EE' });
   st = await L.travelmate.loadTravelmate();
   ok('tm: second uplink listed after the first (priority = file order)', st.uplinks.map((u) => u.ssid).join(',') === 'Hotel Lobby,HomeNet');
+  ok('tm: per-network MAC written lowercased', dx('uci get wireless.trm_uplink2.macaddr') === '02:aa:bb:cc:dd:ee', dx('uci get wireless.trm_uplink2.macaddr'));
 
   await L.travelmate.reorderUplinks(st, [st.uplinks[1].id, st.uplinks[0].id]);
   st = await L.travelmate.loadTravelmate();

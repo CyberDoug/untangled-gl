@@ -15,7 +15,7 @@
     setUplinkEnabled,
     type TravelmateState,
   } from '../lib/travelmate';
-  import { ENCRYPTION_CHOICES, UplinkInputSchema } from '../lib/travel/uplinks';
+  import { ENCRYPTION_CHOICES, UplinkInputSchema, randomMac } from '../lib/travel/uplinks';
   import {
     getPreflight,
     installModemDrivers,
@@ -66,9 +66,16 @@
   let scanned = false;
   let scanResults: ScanResult[] = [];
   let scanError = '';
-  let form = { ssid: '', bssid: '', device: 'radio0', encryption: 'psk2', key: '' };
+  let form = { ssid: '', bssid: '', device: 'radio0', encryption: 'psk2', key: '', macaddr: '' };
+  let macPolicy: 'factory' | 'random' | 'custom' = 'factory';
   let formOpen = false;
   let formError = '';
+
+  function setMacPolicy(p: typeof macPolicy) {
+    macPolicy = p;
+    if (p === 'factory') form.macaddr = '';
+    else if (p === 'random') form.macaddr = randomMac();
+  }
   /** wifi-iface section id when the form edits an existing network. */
   let editId: string | null = null;
 
@@ -84,13 +91,16 @@
   }
   function startEdit(u: SavedUplink) {
     const wifi = tm?.raw.wifiIfaces[u.id];
+    const mac = typeof wifi?.['macaddr'] === 'string' ? (wifi['macaddr'] as string) : '';
     form = {
       ssid: u.ssid,
       bssid: u.bssid ?? '',
       device: u.device,
       encryption: uciToChoice(wifi?.['encryption']),
       key: '',
+      macaddr: mac,
     };
+    macPolicy = mac ? 'custom' : 'factory';
     editId = u.id;
     formOpen = true;
     formError = '';
@@ -191,7 +201,9 @@
       device: n.radio,
       encryption: n.locked ? n.encryption : 'none',
       key: '',
+      macaddr: '',
     };
+    macPolicy = 'factory';
     editId = null;
     formOpen = true;
     formError = '';
@@ -203,6 +215,7 @@
       device: form.device,
       encryption: form.encryption as (typeof ENCRYPTION_CHOICES)[number]['value'],
       key: form.key || undefined,
+      macaddr: macPolicy === 'factory' ? undefined : form.macaddr.trim() || undefined,
     };
     // Editing: a blank password means "keep the stored one".
     const v = UplinkInputSchema.safeParse(input, { requireKey: !editId });
@@ -216,7 +229,8 @@
       else await addUplink(tm!, v.data);
       formOpen = false;
       editId = null;
-      form = { ssid: '', bssid: '', device: 'radio0', encryption: 'psk2', key: '' };
+      form = { ssid: '', bssid: '', device: 'radio0', encryption: 'psk2', key: '', macaddr: '' };
+      macPolicy = 'factory';
     });
   }
   const bandLabel = (b: string) => (b === '5g' ? '5 GHz' : b === '2g' ? '2.4 GHz' : b === '6g' ? '6 GHz' : '');
@@ -410,6 +424,22 @@
               </select>
             </div></div>
             <div class="form-row"><div class="lbl">BSSID (optional)</div><div class="ctl"><input type="text" bind:value={form.bssid} placeholder="lock to one access point" /></div></div>
+            <div class="form-row"><div class="lbl">Router MAC on this network</div><div class="ctl" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select value={macPolicy} on:change={(e) => setMacPolicy(e.currentTarget.value as typeof macPolicy)}>
+                <option value="factory">Factory default</option>
+                <option value="random">Random (fresh identity)</option>
+                <option value="custom">Custom / clone…</option>
+              </select>
+              {#if macPolicy === 'random'}
+                <span class="mono" style="font-size:12px">{form.macaddr}</span>
+                <button class="icbtn" type="button" title="New random MAC" on:click={() => (form.macaddr = randomMac())}>↻</button>
+              {:else if macPolicy === 'custom'}
+                <input type="text" bind:value={form.macaddr} placeholder="aa:bb:cc:dd:ee:ff" style="min-width:170px" />
+              {/if}
+            </div></div>
+            {#if macPolicy !== 'factory'}
+              <p class="hint" style="margin:4px 0 0">Hotel portals grant access (and bill) per MAC. A random MAC gives this network a fresh identity; cloning lets the router take over a sign-in you already paid for on another device.</p>
+            {/if}
           </div>
           {#if formError}<p class="hint" style="color:var(--crit)">{formError}</p>{/if}
           <div class="form-actions"><button class="btn primary" disabled={busy} on:click={saveNetwork}>Save network</button></div>

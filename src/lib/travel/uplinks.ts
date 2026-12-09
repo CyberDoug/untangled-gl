@@ -206,10 +206,20 @@ export interface UplinkInput {
   device: string;
   encryption: EncryptionValue;
   key?: string;
+  /** MAC this router presents to the network (hotel portals grant per-MAC).
+   *  Absent = the radio's factory MAC. */
+  macaddr?: string;
 }
 
 const MAC_RE = /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/;
 const DEVICE_RE = /^radio[0-9]+$/;
+
+/** Random locally-administered unicast MAC (bit 1 of byte 0 set, bit 0 clear). */
+export function randomMac(): string {
+  const b = Array.from({ length: 6 }, () => Math.floor(Math.random() * 256));
+  b[0] = (b[0] & 0xfc) | 0x02;
+  return b.map((x) => x.toString(16).padStart(2, '0')).join(':');
+}
 
 export const UplinkInputSchema = {
   /** `requireKey:false` is for edit flows where a blank key means "keep the
@@ -236,6 +246,10 @@ export const UplinkInputSchema = {
     const choice = ENCRYPTION_CHOICES.find((c) => c.value === encryption);
     if (!choice) issues.push({ path: ['encryption'], message: 'Unsupported encryption' });
 
+    const macaddr = typeof o.macaddr === 'string' && o.macaddr ? o.macaddr : undefined;
+    if (macaddr !== undefined && !MAC_RE.test(macaddr))
+      issues.push({ path: ['macaddr'], message: 'Invalid MAC address' });
+
     const key = typeof o.key === 'string' ? o.key : undefined;
     if (key !== undefined && (key.length < 8 || key.length > 63))
       issues.push({ path: ['key'], message: 'Password must be 8-63 characters' });
@@ -245,7 +259,7 @@ export const UplinkInputSchema = {
       issues.push({ path: ['key'], message: 'Open/OWE networks do not use a password' });
 
     if (issues.length) return { success: false, error: { issues } };
-    return { success: true, data: { ssid, bssid, device, encryption, key } };
+    return { success: true, data: { ssid, bssid, device, encryption, key, macaddr } };
   },
 };
 
