@@ -37,7 +37,20 @@ Those live in framework-agnostic TypeScript and port cleanly.
 | Apply safety | `applyStaged` wrapper; `uci.apply{rollback:true}` available but also a rollback-less path and direct `commit` grant | ⚠️ align with RoamWrt's apply→confirm discipline for network-affecting configs |
 | Wi-Fi client | "Extend Wi-Fi" (`src/lib/repeater.ts`): scan + join one upstream as routed client (`wwan`) | ⚠️ single-uplink only; no Travelmate, no saved-network priority list |
 | VPN | `src/lib/vpn.ts`: form-based WG client/server, `route_allowed_ips:'1'`, zone wiring | ⚠️ no `.conf` import/parser, no kill-switch, no handshake-verified status |
-| Readonly group | `untangled-readonly` exists (uci read limited to `system`) | ✅ useful precedent for scoped groups |
+| Readonly group | `untangled-readonly` exists (uci read limited to `system`, deliberately excludes credential-bearing configs) | ✅ useful precedent for scoped groups |
+| Types | `svelte-check` 0 errors / 0 warnings on `6acc3c2` | ✅ |
+| Mock mode | `npm run dev` = mock by default (`mockUbus.ts`, tree-shaken from prod); `VITE_MOCK=false npm run dev` proxies a real router | ✅ matches our dev workflow; no prod-fallback risk (AGENTS §2.4) |
+| Security docs | `docs/SECURITY.md` is thorough; wildcard `uci:["*"]` is a **deliberate** upstream stance ("same breadth as full LuCI"); rpcd exec matching (resolved binary + full cmdline) correctly understood | ⚠️ UF-1 = *narrow for the travel fork* + propose optional strict group upstream, not "fix a bug" |
+| ACL testing | `scripts/acl-probe.sh` allow/deny probe vs real rootfs containers exists (not in CI) | ✅ extend for our scoped groups |
+| Check suite | `scripts/test/run.sh`: builds, boots throwaway OpenWrt rootfs in docker (23.05 or 25.12), runs lib-over-/ubus + UI validation + UI regression (playwright-core) | ✅ runs on this host (docker + chromium set up 2026-12-09) |
+| Packaging | One Makefile → 3 pkgs (`untangled`/`-full`/`-mesh`), `PKGARCH:=all`, no hard TLS-lib dep (runtime-detects `libustream-ssl.so`), `scripts/test/build-ipk.sh` local SDK build | ✅ Phase-5-grade already |
+
+**UCI configs actually touched by upstream code** (basis for the UF-1 scoped
+ACL; derived from `uciGet/Set/Add/Delete` call sites): `system network
+wireless dhcp firewall uhttpd mwan3 upnpd ddns sqm openvpn minidlna ksmbd
+samba4 adblock banip adguardhome` — travel fork adds `travelmate` + a fork
+config for VPN intent. Write set is smaller than read set; UF-1 derives both
+mechanically and proves them with an extended `acl-probe.sh`.
 
 ## What ports from `~/roamwrt` (frozen reference repo)
 
@@ -58,8 +71,8 @@ styling in UF-4), Playwright screenshot rigs (recreate as needed).
 
 | # | Phase | Goal / exit criteria | Status |
 |---|---|---|---|
-| UF-0 | **Fork setup & audit** | Clone w/ `upstream` remote ✅ · build ✅ · ACL audit ✅ (table above) · run their mock/demo dev mode + `svelte-check` · read `openwrt/Makefile`, `docs/SECURITY.md`, mesh/check suites · map screen↔lib architecture | 🟡 in progress |
-| UF-1 | **ACL hardening** | Replace `uci:["*"]` with explicit config lists per feature group; move `rpc-sys.upgrade_*` + firmware file writes to opt-in `untangled-firmware` group; re-verify every screen still works against the narrowed ACL (their check suite + our live harness); document delta vs upstream | ⬜ |
+| UF-0 | **Fork setup & audit** | Clone w/ `upstream` remote ✅ · build ✅ · ACL audit ✅ (table above) · `svelte-check` 0/0 ✅ · mock mode understood ✅ · `SECURITY.md`/`Makefile`/check-suite reviewed ✅ · **full upstream suite green on OpenWrt 25.12.6 rootfs** (one flaky final UI check — logout-after-rpcd-restart — passed on immediate re-run) ✅ | ✅ **DONE** 2026-12-09 |
+| UF-1 | **ACL narrowing (travel posture)** | `uci:["*"]` → explicit 19-config list (read+write; `rpcd`/`dropbear`/`luci` excluded); `rpc-sys.upgrade_*` + `/tmp/firmware.img` moved to opt-in `untangled-firmware` group; `SECURITY.md` updated; `acl-probe.sh` extended (mgmt-plane denials + firmware-role split + 2 portability fixes) → **65/65 PASS** on 25.12.6; full check suite re-run through the scoped `ut` login → **all lib/validation/UI checks PASS** (UI logout check is flaky upstream — fails ~50% at a 30 s click timeout after in-container rpcd restart on baseline ACL too, passes on re-run; candidate upstream fix) | ✅ **DONE** 2026-12-09 |
 | UF-2 | **Port travel core (logic only)** | `wgparse`/`vpnctl`/`uplinks`/`redact` in `src/lib/` with their tests green under this repo's tooling; no UI yet; UCI txn discipline (apply{rollback}→verify→confirm) adopted for network/wireless/firewall writes | ⬜ |
 | UF-3 | **Travel screens** | **Anchor: GL-style "Internet" landing page** (`docs/TRAVEL-DESIGN.md`) — four peer source cards (Repeater/Ethernet/Tethering/Cellular) with teach-don't-error empty states, Repeater card first-class. Then: (a) Repeater = Travelmate-backed saved-uplink priority list (scan→join→save/toggle/reorder/forget, AP survival), replacing upstream's single-shot "Extend Wi-Fi"; (b) VPN: `.conf` import w/ validation + profile list; (c) **Protect**: kill-switch state machine behind the same staged-apply/observe/confirm protocol D-09 specified — **per-step user approval required on HW**; (d) hotel-login mode; (e) honest status (handshake + fw4 ruleset + route verified) | ⬜ |
 | UF-4 | **AXT1800 fit & polish** | Verify radio naming/concurrent AP+STA flows on HW; no hardcoded `192.168.8.1`; optional GL-style theming pass; mobile nav audit | ⬜ |
@@ -97,5 +110,6 @@ Same as `~/roamwrt/docs/dev-environment.md`:
 
 | Date | Session | Summary |
 |---|---|---|
+| 2026-12-09 | F#3 | **UF-0 complete + UF-1 complete.** Preflight-driver concept added to `TRAVEL-DESIGN.md`. Baseline: upstream suite green on 25.12.6 rootfs (docker enabled on this host; playwright chromium installed). UF-1: ACL narrowed (19-config explicit list, mgmt plane excluded), `untangled-firmware` opt-in group split out, `SECURITY.md` rewritten to match, probe extended + fixed (hardcoded `/root/bhuci` path → script-relative; login password via `ACL_PW`). Verification on 25.12.6: acl-probe **65/65**, lib/validation/UI checks **all PASS** through the scoped `ut` login (one pre-existing flaky logout check documented, fails on baseline too). Discovered: `run.sh` boot has a fixed 12 s grace → `http 000` abort on a loaded host; resumed manually, candidate fix = retry loop. Containers cleaned. |
 | 2026-12-09 | F#2 | **Design anchor + HW state change.** User reports (a) AXT1800 reflashed to GL stock v4.8.5 (R-03 realized; prior deploys wiped; fork can't run on GL firmware — reflash deferred to UD-5); (b) fork must be optimized for GL travel-repeater UX, anchored on the GL Internet landing page (clone supplied → stashed untracked in `.local/`, verified token-free). Wrote `docs/TRAVEL-DESIGN.md` (card model, OpenWrt mapping, carry-over UX principles), reframed UF-3 around it, added UD-5. `.gitignore` +`.local/`. No code yet. |
 | 2026-12-09 | F#1 | Fork created (D-10). Clone @ `6acc3c2` v0.1.19, remote `upstream`, build verified, first-contact audit done (wildcard-uci + firmware-in-default-group flagged; file.exec scoping OK; no Travelmate/WG-import/kill-switch upstream). ADR-008 + FORK-PLAN written. No code changes yet; no router/VM touched. |

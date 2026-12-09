@@ -55,6 +55,30 @@ Multi-source priority/failover: upstream already has a `mwan3` Dual-WAN
 screen; evaluate whether Repeater/Ethernet/Tethering priority rides on
 Travelmate ordering (wireless-only) + mwan3 (cross-media) or stays manual v1.
 
+## 2.1 Tethering/Cellular: the driver bootstrap problem
+
+Kernel modules can only be installed while the router *already has* internet,
+and must match the running build. GL firmware sidesteps this by preinstalling
+every tethering/modem driver; stock OpenWrt does not. Travel-router-specific
+answer (beyond upstream's per-card "install …" degrade pattern):
+
+1. **Travel preflight** — a one-tap "prepare for travel" action (surfaced on
+   the Internet page and/or first-run) that installs the driver bundle while
+   on good Wi-Fi: `kmod-usb-net-rndis`, `kmod-usb-net-cdc-ncm` (Android),
+   `kmod-usb-net-ipheth` + `usbmuxd` + `libimobiledevice-utils` (iPhone),
+   and optionally `uqmi`/`umbim`/`modemmanager` + `kmod-usb-net-qmi-wwan`
+   etc. (USB modems). Show installed/missing state per bundle.
+2. **Image baking** — document (and script, UF-5) an imagebuilder/firmware-
+   selector package list for the GL-AXT1800 so the sysupgrade image ships
+   with the drivers; preflight then shows all-green out of the box.
+
+Empty-state copy should distinguish "no device plugged in" (GL's wording)
+from "drivers not installed" (our extra state GL never has).
+
+Test reality: USB tethering/cellular cannot be exercised on the dev VM —
+detect/install flows are built against mock fixtures and verified on the
+AXT1800 once it returns to stock OpenWrt (UD-5).
+
 ## 3. Palette note
 
 The clone's CSS is Element-Plus + Tailwind-gray based (`#409eff` accent,
