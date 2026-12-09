@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UnTangled GL — package feed</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#222;line-height:1.5}
+    h1{font-size:1.6rem} h2{font-size:1.1rem;margin-top:2rem}
+    pre{background:#f4f6f8;border:1px solid #dde3e8;border-radius:6px;padding:12px;overflow-x:auto;font-size:.85rem}
+    code{background:#f4f6f8;padding:1px 5px;border-radius:4px}
+    a{color:#0a7c8a} .dim{color:#667}
+  </style>
+</head>
+<body>
+  <h1>UnTangled GL</h1>
+  <p>Travel-router web UI for GL.iNet hardware on <b>stock OpenWrt</b> — a fork of
+     <a href="https://github.com/bidhata/untangled">UnTangled</a> with a GL-style Internet
+     landing page, Travelmate saved networks, WireGuard Protect (verified kill-switch),
+     hotel captive-portal handling and per-network MAC policy.
+     Source &amp; docs: <a href="https://github.com/CyberDoug/untangled-gl">github.com/CyberDoug/untangled-gl</a>.</p>
+
+  <h2>Install — OpenWrt 25.12 and newer (apk)</h2>
+  <pre>wget -O /etc/apk/keys/untangled-gl-apk.pem https://cyberdoug.github.io/untangled-gl/keys/untangled-gl-apk.pem
+echo 'https://cyberdoug.github.io/untangled-gl/apk/packages.adb' &gt; /etc/apk/repositories.d/untangled-gl.list
+apk update
+apk add untangled-gl-full</pre>
+
+  <h2>Install — OpenWrt 23.05 / 24.10 (opkg)</h2>
+  <pre>wget -O /tmp/untangled-gl.pub https://cyberdoug.github.io/untangled-gl/keys/untangled-gl.pub
+opkg-key add /tmp/untangled-gl.pub
+echo 'src/gz untangled_gl https://cyberdoug.github.io/untangled-gl/stable' &gt;&gt; /etc/opkg/customfeeds.conf
+opkg update
+opkg install untangled-gl-full</pre>
+
+  <p>Then open <code>http://&lt;router-ip&gt;/untangled/</code> and sign in with the router's
+     admin account — or better, a dedicated least-privilege login (see the
+     <a href="https://github.com/CyberDoug/untangled-gl/blob/travel/docs/HW-RUNBOOK-AXT1800.md">runbook</a>).</p>
+
+  <p class="dim">Feeds: <a href="stable/">stable</a> (ipk, 23.05/24.10) ·
+     <a href="apk/">apk</a> (25.12+) · <a href="snapshot/">snapshot</a> (OpenWrt main, best effort) ·
+     <a href="keys/">signing keys</a>. Packages conflict with upstream's
+     <code>untangled*</code> by design — install one or the other.</p>
+</body>
+</html>

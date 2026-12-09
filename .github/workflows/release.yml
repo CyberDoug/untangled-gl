@@ -243,7 +243,54 @@ jobs:
             `docs/HW-RUNBOOK-AXT1800.md`. Packages conflict with upstream's
             `untangled*` by design — install one or the other.
 
-  # NOTE (fork): upstream also publishes a signed package feed to GitHub
-  # Pages here. This repo is private (Pages needs public/Enterprise), so the
-  # feed job is omitted for now — the signed feed directories are still
-  # uploaded as build artifacts. Revisit when the repo goes public (UD-6).
+  pages:
+    name: Publish package feed (GitHub Pages)
+    needs: build
+    runs-on: ubuntu-latest
+    # Deploy on release tags, and on manual runs (the feed is rebuilt at the
+    # latest released version — see "Determine package version").
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout (for public keys)
+        uses: actions/checkout@v5
+
+      - name: Download built feeds
+        uses: actions/download-artifact@v7
+        with:
+          path: dist-packages
+          merge-multiple: true
+
+      - name: Assemble the feed site
+        run: |
+          set -eux
+          mkdir -p _site
+          # Each feed dir is a complete signed repository as emitted by the
+          # SDK (INDEX=1). stable = ipk (23.05/24.10), apk = 25.12+,
+          # snapshot = OpenWRT main (best effort).
+          [ -d dist-packages/ipk/feed ] && cp -r dist-packages/ipk/feed _site/stable
+          [ -d dist-packages/apk/feed ] && cp -r dist-packages/apk/feed _site/apk
+          [ -d dist-packages/apk-snapshot/feed ] && cp -r dist-packages/apk-snapshot/feed _site/snapshot
+          mkdir -p _site/keys
+          cp keys/*.pub keys/*.pem _site/keys/
+          cp site-index.html _site/index.html
+          touch _site/.nojekyll
+          ls -lR _site
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5
