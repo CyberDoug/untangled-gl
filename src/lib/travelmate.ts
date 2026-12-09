@@ -24,6 +24,8 @@ export interface TrmRuntime {
   /** Travelmate's active netcheck: true = real internet, false = connected
    *  but walled (captive portal), undefined = not reported. */
   netOk?: boolean;
+  /** The captive portal travelmate detected ("net cp '<host>'"), as a URL. */
+  portalUrl?: string;
   stationSsid?: string;
   stationBssid?: string;
   stationRadio?: string;
@@ -61,10 +63,12 @@ function parseRuntime(text: string): TrmRuntime | undefined {
     const d = (JSON.parse(text) as { data?: Record<string, string> }).data ?? {};
     const status = d['travelmate_status'] ?? '';
     const [radio, ssid, bssid] = (d['station_id'] ?? '').split('/');
+    const cp = status.match(/net cp '([^']+)'/);
     return {
       status,
       connected: /connected/.test(status),
-      netOk: /net ok/.test(status) ? true : /net nok/.test(status) ? false : undefined,
+      netOk: /net ok/.test(status) ? true : /net (nok|cp)/.test(status) ? false : undefined,
+      portalUrl: cp ? (cp[1].startsWith('http') ? cp[1] : `http://${cp[1]}`) : undefined,
       stationRadio: radio || undefined,
       stationSsid: ssid && ssid !== '-' ? ssid : undefined,
       stationBssid: bssid && bssid !== '-' ? bssid : undefined,
@@ -118,17 +122,17 @@ export async function loadTravelmate(): Promise<TravelmateState> {
 }
 
 /**
- * Cheap poll for the topbar: travelmate's own netcheck verdict, one file
- * read. Returns null when travelmate isn't installed/running (callers fall
- * back to interface state alone).
+ * Cheap poll for the topbar: travelmate's own netcheck verdict plus the
+ * detected portal URL (if any), one file read. `ok: null` when travelmate
+ * isn't installed/running (callers fall back to interface state alone).
  */
-export async function repeaterNetCheck(): Promise<boolean | null> {
+export async function repeaterNetCheck(): Promise<{ ok: boolean | null; portalUrl?: string }> {
   const rt = await call<{ data?: string }>('file', 'read', {
     path: '/var/run/travelmate/trm_runtime.json',
   }).catch(() => null);
-  if (!rt?.data) return null;
+  if (!rt?.data) return { ok: null };
   const parsed = parseRuntime(rt.data);
-  return parsed?.netOk ?? null;
+  return { ok: parsed?.netOk ?? null, portalUrl: parsed?.portalUrl };
 }
 
 /** Kick travelmate so it re-evaluates the uplink list. Best effort. */

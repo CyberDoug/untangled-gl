@@ -12,7 +12,7 @@
 // This file is tree-shaken out of production builds since the guard is a
 // compile-time constant there.
 
-import { mockScan, mockUciCall, mockWgInstances } from './mockUci';
+import { mockPkgExec, mockScan, mockUciCall, mockWgInstances } from './mockUci';
 
 // Dev-only: `?wan=10.122.5.9` on the URL simulates a CGNAT/private WAN address.
 const MOCK_WAN_IP = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('wan')) || '172.20.1.246';
@@ -205,8 +205,9 @@ export function mockCall(object: string, method: string, params: Record<string, 
         ? { carrier: false, up: false, 'mac-address': '94:83:c4:0a:11:22' }
         : {};
     case 'file.exec':
-      // Granted init.d actions succeed silently in mock (travelmate etc.).
-      return { code: 0, stdout: '' };
+      // Package-manager calls are stateful (preflight); granted init.d
+      // actions succeed silently.
+      return mockPkgExec(String(params.command ?? ''), (params.params as unknown[]) ?? []);
     case 'session.login':
       return {
         ubus_rpc_session: 'mocksession0000000000000000000000',
@@ -242,7 +243,9 @@ export function mockCall(object: string, method: string, params: Record<string, 
         return {
           data: JSON.stringify({
             data: {
-              travelmate_status: captive ? 'connected (net nok/20)' : 'connected (net ok)',
+              travelmate_status: captive
+                ? "connected (net cp 'captive.hotel.example')"
+                : 'connected (net ok)',
               travelmate_version: '2.1.2',
               station_id: 'radio0/MarriottBonvoy/9C:8C:D8:4D:1D:B0',
               station_mac: '2E:5C:B7:4F:26:C4',

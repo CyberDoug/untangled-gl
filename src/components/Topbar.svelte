@@ -15,12 +15,17 @@
   // Travelmate's active netcheck: an up uplink behind a hotel captive portal
   // is "connected" but NOT online — say so instead of lying green.
   let netOk: boolean | null = null;
+  // Travelmate's detected portal; falls back to a plain-HTTP canary that any
+  // portal will intercept.
+  let portalUrl = 'http://neverssl.com';
   let timer: ReturnType<typeof setInterval> | undefined;
 
   async function refreshWan() {
     try {
       wanUp = (await getWan()).up;
-      netOk = await repeaterNetCheck();
+      const nc = await repeaterNetCheck();
+      netOk = nc.ok;
+      portalUrl = nc.portalUrl ?? 'http://neverssl.com';
     } catch {
       /* keep last known value */
     }
@@ -51,7 +56,7 @@
   {#if wanUp && netOk === false}
     <!-- Walled uplink: open a plain-HTTP canary so the hotel portal can
          intercept and show its sign-in page on THIS device. -->
-    <a class="pill" href="http://neverssl.com" target="_blank" rel="noopener" title="Open a plain-HTTP page so the hotel portal can redirect you to its sign-in">
+    <a class="pill" href={portalUrl} target="_blank" rel="noopener" title="Open the hotel portal's sign-in page (detected by travelmate when possible)">
       <span class="dot down"></span> Portal sign-in needed ↗</a>
   {:else}
     <span class="pill"><span class="dot" class:down={wanUp === false}></span> {wanUp === null ? 'Checking…' : wanUp ? 'Internet online' : 'Internet offline'}</span>
