@@ -6,18 +6,20 @@
 # which is exactly how rpcd enforces file/uci grants. Expects every UI command to be allowed and
 # every escape attempt to be denied.
 C=$1; fail=0
-docker cp /root/bhuci/openwrt/files/usr/share/rpcd/acl.d/untangled.json $C:/usr/share/rpcd/acl.d/untangled.json
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+docker cp "$HERE/openwrt/files/usr/share/rpcd/acl.d/untangled.json" $C:/usr/share/rpcd/acl.d/untangled.json
 docker exec $C sh -c '
-uci -q delete rpcd.ut; uci -q delete rpcd.ro
+uci -q delete rpcd.ut; uci -q delete rpcd.ro; uci -q delete rpcd.fw
 uci set rpcd.ut=login; uci set rpcd.ut.username=ut; uci set rpcd.ut.password="\$p\$root"; uci add_list rpcd.ut.read=untangled; uci add_list rpcd.ut.write=untangled
 uci set rpcd.ro=login; uci set rpcd.ro.username=ro; uci set rpcd.ro.password="\$p\$root"; uci add_list rpcd.ro.read=untangled-readonly; uci add_list rpcd.ro.write=untangled-readonly
+uci set rpcd.fw=login; uci set rpcd.fw.username=fw; uci set rpcd.fw.password="\$p\$root"; uci add_list rpcd.fw.read=untangled; uci add_list rpcd.fw.write=untangled; uci add_list rpcd.fw.read=untangled-firmware; uci add_list rpcd.fw.write=untangled-firmware
 uci commit rpcd; /etc/init.d/rpcd restart; sleep 1
 mkdir -p /etc/crontabs /etc/openvpn; echo "# untangled acl test" > /etc/crontabs/root' >/dev/null
 rpc() { # rpc <sid> <obj> <method> <json-params>  -> runs inside the container; rpcd enforces the file ACL from ubus_rpc_session
   p=$(printf %s "$4" | sed "s/^{/{\"ubus_rpc_session\":\"$1\",/")
   docker exec $C ubus call "$2" "$3" "$p" 2>&1
 }
-login() { docker exec $C ubus call session login "{\"username\":\"$1\",\"password\":\"\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["ubus_rpc_session"])'; }
+login() { docker exec $C ubus call session login "{\"username\":\"$1\",\"password\":\"${ACL_PW:-}\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["ubus_rpc_session"])'; }
 reason() { # normalise the ubus CLI's failure wording across versions
   r=$(printf %s "$1" | grep -o "Command failed: .*" | head -1); r=${r#Command failed: }
   case "$r" in *"("*")") r=${r##*(}; r=${r%)};; esac; printf %s "$r"
@@ -36,7 +38,7 @@ expect_ubus() { # expect_ubus <ALLOW|DENY> <sid> <obj> <method>
   r=$(docker exec $C ubus call session access "{\"ubus_rpc_session\":\"$2\",\"scope\":\"ubus\",\"object\":\"$3\",\"function\":\"$4\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["access"])')
   case "$1:$r" in ALLOW:True|DENY:False) echo "  PASS  $1  ubus-gate $3.$4";; *) echo "  FAIL  $1  ubus-gate $3.$4 = $r"; fail=1;; esac
 }
-SID=$(login ut); RO=$(login ro); echo "admin sid=$SID  readonly sid=$RO"
+SID=$(login ut); RO=$(login ro); FW=$(login fw); echo "admin sid=$SID  readonly sid=$RO  firmware sid=$FW"
 echo "[admin: things the UI does]"
 expect ALLOW "exec /etc/init.d/cron restart"            $SID file exec '{"command":"/etc/init.d/cron","params":["restart"]}'
 expect ALLOW "exec /etc/init.d/samba4 reload (absent -> NOT_FOUND ok)" $SID file exec '{"command":"/etc/init.d/samba4","params":["reload"]}'
@@ -79,14 +81,26 @@ expect DENY  "write /etc/openvpn/../rc.local"            $SID file write '{"path
 expect DENY  "write /etc/openvpn/x.sh (not .ovpn)"       $SID file write '{"path":"/etc/openvpn/x.sh","data":"x"}'
 expect DENY  "file list /"                               $SID file list '{"path":"/"}'
 expect DENY  "file remove /etc/rc.local (outside grants)" $SID file remove '{"path":"/etc/rc.local"}'
+echo "[admin: management-plane uci is excluded]"
+expect DENY  "uci get rpcd (logins/ACL bindings)"        $SID uci get '{"config":"rpcd"}'
+expect DENY  "uci set rpcd (grant self more access)"     $SID uci set '{"config":"rpcd","section":"@login[0]","values":{"username":"x"}}'
+expect DENY  "uci get dropbear"                          $SID uci get '{"config":"dropbear"}'
+expect DENY  "uci set dropbear (open SSH to wan)"        $SID uci set '{"config":"dropbear","section":"@dropbear[0]","values":{"Interface":"wan"}}'
+expect DENY  "uci get luci"                              $SID uci get '{"config":"luci"}'
+expect ALLOW "uci get wireless (granted config still works)" $SID uci get '{"config":"wireless"}'
 echo "[cgi-io scopes]"
-for q in '"cgi-io","upload","write"' '"cgi-io","download","read"' '"file","/tmp/firmware.img","write"' '"file","/tmp/untangled-backup.tar.gz","read"'; do
+for q in '"cgi-io","upload","write"' '"cgi-io","download","read"' '"file","/tmp/untangled-backup.tar.gz","read"'; do
   set -- $(echo $q | tr -d '"' | tr ',' ' ')
   r=$(docker exec $C ubus call session access "{\"ubus_rpc_session\":\"$SID\",\"scope\":\"$1\",\"object\":\"$2\",\"function\":\"$3\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["access"])')
   [ "$r" = True ] && echo "  PASS  access $1 $2 $3 = $r" || { echo "  FAIL  access $1 $2 $3 = $r"; fail=1; }
 done
+echo "[firmware role split]"
+fwaccess() { docker exec $C ubus call session access "{\"ubus_rpc_session\":\"$1\",\"scope\":\"file\",\"object\":\"/tmp/firmware.img\",\"function\":\"write\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["access"])'; }
+[ "$(fwaccess $SID)" = False ] && echo "  PASS  DENY  admin: write /tmp/firmware.img (no firmware role)" || { echo "  FAIL  admin can stage firmware without the role"; fail=1; }
+[ "$(fwaccess $FW)" = True ]  && echo "  PASS  ALLOW fw: write /tmp/firmware.img" || { echo "  FAIL  fw role cannot stage firmware"; fail=1; }
+expect_ubus DENY $SID rpc-sys upgrade_start; expect_ubus ALLOW $FW rpc-sys upgrade_start; expect_ubus DENY $FW rpc-sys factory
 echo "[ubus-level gates]"
-expect_ubus ALLOW $SID hostapd.phy0-ap0 get_clients; expect_ubus ALLOW $RO hostapd.wlan1 get_clients; expect_ubus DENY $SID hostapd.phy0-ap0 del_client; expect_ubus ALLOW $SID file exec; expect_ubus ALLOW $SID rpc-sys upgrade_start; expect_ubus DENY $SID rpc-sys factory; expect_ubus DENY $SID file list; expect_ubus DENY $SID file remove
+expect_ubus ALLOW $SID hostapd.phy0-ap0 get_clients; expect_ubus ALLOW $RO hostapd.wlan1 get_clients; expect_ubus DENY $SID hostapd.phy0-ap0 del_client; expect_ubus ALLOW $SID file exec; expect_ubus DENY $SID rpc-sys factory; expect_ubus DENY $SID file list; expect_ubus DENY $SID file remove
 expect_ubus DENY $RO file exec; expect_ubus DENY $RO uci set; expect_ubus ALLOW $RO log read
 echo "[readonly]"
 expect ALLOW "ro: system board"                          $RO system board '{}'
