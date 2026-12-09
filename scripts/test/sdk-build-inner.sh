@@ -8,4 +8,5 @@ echo "src-link untangled /feed" >> feeds.conf.default
 ./scripts/feeds install -p untangled -a >/dev/null 2>&1
 make defconfig >/dev/null 2>&1
 make package/untangled/compile -j4 >/dev/null 2>&1 || make package/untangled/compile V=s
-cp bin/packages/*/untangled/*.ipk /out/
+# 23.05/24.10 SDKs emit .ipk; 25.12+/snapshot SDKs emit .apk — take whichever.
+cp bin/packages/*/untangled/*.ipk /out/ 2>/dev/null || cp bin/packages/*/untangled/*.apk /out/
