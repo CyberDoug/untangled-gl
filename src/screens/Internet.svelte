@@ -9,6 +9,7 @@
     addUplink,
     forgetUplink,
     loadTravelmate,
+    modifyUplink,
     reorderUplinks,
     setRepeaterEnabled,
     setUplinkEnabled,
@@ -45,6 +46,32 @@
   let form = { ssid: '', bssid: '', device: 'radio0', encryption: 'psk2', key: '' };
   let formOpen = false;
   let formError = '';
+  /** wifi-iface section id when the form edits an existing network. */
+  let editId: string | null = null;
+
+  /** Closest supported choice for a stored uci encryption string. */
+  function uciToChoice(s: unknown): string {
+    const v = typeof s === 'string' ? s : '';
+    if (!v || v === 'none') return 'none';
+    if (v.startsWith('owe')) return 'owe';
+    if (v.startsWith('sae-mixed')) return 'sae-mixed';
+    if (v.startsWith('sae')) return 'sae';
+    if (v.startsWith('psk-mixed')) return 'psk-mixed';
+    return 'psk2';
+  }
+  function startEdit(u: SavedUplink) {
+    const wifi = tm?.raw.wifiIfaces[u.id];
+    form = {
+      ssid: u.ssid,
+      bssid: u.bssid ?? '',
+      device: u.device,
+      encryption: uciToChoice(wifi?.['encryption']),
+      key: '',
+    };
+    editId = u.id;
+    formOpen = true;
+    formError = '';
+  }
 
   function ifaceInfo(it: any): IfaceInfo {
     return {
@@ -140,6 +167,7 @@
       encryption: n.locked ? n.encryption : 'none',
       key: '',
     };
+    editId = null;
     formOpen = true;
     formError = '';
   }
@@ -151,14 +179,18 @@
       encryption: form.encryption as (typeof ENCRYPTION_CHOICES)[number]['value'],
       key: form.key || undefined,
     };
-    const v = UplinkInputSchema.safeParse(input);
+    // Editing: a blank password means "keep the stored one".
+    const v = UplinkInputSchema.safeParse(input, { requireKey: !editId });
     if (!v.success) {
       formError = v.error.issues[0].message;
       return;
     }
+    const editing = editId ? tm!.uplinks.find((u) => u.id === editId) : undefined;
     void run(`Saved ${v.data.ssid}`, async () => {
-      await addUplink(tm!, v.data);
+      if (editing) await modifyUplink(tm!, editing, v.data);
+      else await addUplink(tm!, v.data);
       formOpen = false;
+      editId = null;
       form = { ssid: '', bssid: '', device: 'radio0', encryption: 'psk2', key: '' };
     });
   }
@@ -291,6 +323,7 @@
               <input type="checkbox" checked={u.enabled} disabled={busy} on:change={(e) => toggleUplink(u, e.currentTarget.checked)} />
               <span class="track"></span><span class="knob"></span>
             </label>
+            <button class="btn" disabled={busy} on:click={() => startEdit(u)}>Modify</button>
             <button class="btn" disabled={busy} on:click={() => forget(u)}>Forget</button>
           </div>
         {/each}
@@ -298,7 +331,7 @@
 
         <div class="form-actions" style="justify-content:flex-start;margin-top:14px">
           <button class="btn" on:click={doScan} disabled={scanning}>{scanning ? 'Scanning…' : scanned ? 'Rescan' : 'Scan for networks'}</button>
-          <button class="btn" on:click={() => { formOpen = !formOpen; formError = ''; }}>{formOpen ? 'Cancel' : 'Add manually'}</button>
+          <button class="btn" on:click={() => { formOpen = !formOpen; editId = null; formError = ''; }}>{formOpen ? 'Cancel' : 'Add manually'}</button>
         </div>
         {#if scanError}<p class="hint" style="color:var(--crit)">{scanError}</p>{/if}
         {#each scanResults as n}
@@ -317,7 +350,7 @@
                 {#each ENCRYPTION_CHOICES as c}<option value={c.value}>{c.label}</option>{/each}
               </select>
             </div></div>
-            <div class="form-row"><div class="lbl">Password</div><div class="ctl"><input type="text" bind:value={form.key} placeholder="(open networks: leave empty)" /></div></div>
+            <div class="form-row"><div class="lbl">Password</div><div class="ctl"><input type="text" bind:value={form.key} placeholder={editId ? '(leave empty to keep the current one)' : '(open networks: leave empty)'} /></div></div>
             <div class="form-row"><div class="lbl">Radio</div><div class="ctl">
               <select bind:value={form.device}>
                 {#each Object.keys(tm.raw.radios) as r}<option value={r}>{r}{tm.raw.radios[r]['band'] ? ` (${bandLabel(String(tm.raw.radios[r]['band']))})` : ''}</option>{/each}

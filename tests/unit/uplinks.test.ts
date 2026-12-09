@@ -166,6 +166,20 @@ describe('UplinkInputSchema', () => {
     expect(r.success).toBe(true);
   });
 
+  it('requireKey:false skips only the key-required rule (edit flows)', () => {
+    const r = UplinkInputSchema.safeParse(
+      { ssid: 'Hotel', device: 'radio0', encryption: 'sae' },
+      { requireKey: false },
+    );
+    expect(r.success).toBe(true);
+    // Everything else still validates.
+    const bad = UplinkInputSchema.safeParse(
+      { ssid: '', device: 'radio0', encryption: 'sae' },
+      { requireKey: false },
+    );
+    expect(bad.success).toBe(false);
+  });
+
   it('rejects psk/sae without a key', () => {
     const r = UplinkInputSchema.safeParse({
       ssid: 'Hotel',

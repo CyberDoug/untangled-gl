@@ -205,6 +205,48 @@ export async function setUplinkEnabled(
   await restartTravelmate();
 }
 
+/** Edit a saved network in place; `input.key` empty keeps the stored one. */
+export async function modifyUplink(
+  st: TravelmateState,
+  u: SavedUplink,
+  input: UplinkInput,
+): Promise<void> {
+  const wifi = st.raw.wifiIfaces[u.id];
+  if (!wifi) throw new Error('Saved network not found');
+
+  const values: Record<string, string | string[]> = {
+    device: input.device,
+    ssid: input.ssid,
+    encryption: input.encryption,
+  };
+  if (input.key) values.key = input.key;
+  if (input.bssid) values.bssid = input.bssid;
+  const ops: UciStageOp[] = [{ op: 'set', config: 'wireless', section: u.id, values }];
+
+  const open = input.encryption === 'none' || input.encryption === 'owe';
+  const stale: string[] = [];
+  if (!input.bssid && wifi['bssid']) stale.push('bssid');
+  if (open && wifi['key']) stale.push('key');
+  if (stale.length) ops.push({ op: 'delete', config: 'wireless', section: u.id, options: stale });
+
+  // Keep the paired travelmate section's join signature in sync.
+  const tmSid = tmSectionFor(st, u);
+  if (tmSid) {
+    const tmValues: Record<string, string | string[]> = {
+      device: input.device,
+      ssid: input.ssid,
+    };
+    if (input.bssid) tmValues.bssid = input.bssid;
+    ops.push({ op: 'set', config: 'travelmate', section: tmSid, values: tmValues });
+    if (!input.bssid && st.raw.tmUplinks[tmSid]?.['bssid']) {
+      ops.push({ op: 'delete', config: 'travelmate', section: tmSid, option: 'bssid' });
+    }
+  }
+
+  await applyWithRollback(call, ops, { verify: verifyReachable });
+  await restartTravelmate();
+}
+
 export async function forgetUplink(st: TravelmateState, u: SavedUplink): Promise<void> {
   const ops: UciStageOp[] = [];
   if (st.raw.wifiIfaces[u.id]) ops.push({ op: 'delete', config: 'wireless', section: u.id });

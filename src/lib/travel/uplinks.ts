@@ -212,7 +212,10 @@ const MAC_RE = /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/;
 const DEVICE_RE = /^radio[0-9]+$/;
 
 export const UplinkInputSchema = {
-  safeParse(v: unknown): SafeParseResult<UplinkInput> {
+  /** `requireKey:false` is for edit flows where a blank key means "keep the
+   *  stored one" — every other rule still applies. */
+  safeParse(v: unknown, opts: { requireKey?: boolean } = {}): SafeParseResult<UplinkInput> {
+    const requireKey = opts.requireKey !== false;
     const issues: SchemaIssue[] = [];
     const o = (v ?? {}) as Record<string, unknown>;
 
@@ -236,7 +239,7 @@ export const UplinkInputSchema = {
     const key = typeof o.key === 'string' ? o.key : undefined;
     if (key !== undefined && (key.length < 8 || key.length > 63))
       issues.push({ path: ['key'], message: 'Password must be 8-63 characters' });
-    if (choice && !choice.open && !key)
+    if (choice && !choice.open && !key && requireKey)
       issues.push({ path: ['key'], message: 'Password required for this encryption mode' });
     if (choice && choice.open && key)
       issues.push({ path: ['key'], message: 'Open/OWE networks do not use a password' });
