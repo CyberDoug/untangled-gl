@@ -12,7 +12,7 @@ PKG_NAME:=untangled-gl
 PKG_VERSION:=0.1.0
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-2.0-or-later
-PKG_MAINTAINER:=UnTangled GL fork maintainers (TODO: your name <email>) — upstream author: Krish Paul <me@krishnendu.com>
+PKG_MAINTAINER:=CyberDoug (https://github.com/CyberDoug) — upstream author: Krish Paul <me@krishnendu.com>
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -23,7 +23,7 @@ define Package/untangled-gl
   TITLE:=UnTangled GL web interface (core)
   PROVIDES:=untangled
   CONFLICTS:=untangled
-  URL:=https://github.com/bidhata/untangled
+  URL:=https://github.com/CyberDoug/untangled-gl
   # Minimal: serve static files + /ubus, with session auth and file ops.
   DEPENDS:=+uhttpd +uhttpd-mod-ubus +rpcd +rpcd-mod-file +rpcd-mod-luci
   PKGARCH:=all
@@ -43,7 +43,7 @@ define Package/untangled-gl-full
   TITLE:=UnTangled GL web interface (full feature set)
   PROVIDES:=untangled-full
   CONFLICTS:=untangled-full
-  URL:=https://github.com/bidhata/untangled
+  URL:=https://github.com/CyberDoug/untangled-gl
   # Pulls the optional capabilities. HTTPS needs a TLS stack + self-signed cert
   # generator. `px5g` is a real virtual name (every px5g-* variant PROVIDES it).
   # The TLS library has NO such name: libustream-{mbedtls,openssl,wolfssl} only
@@ -78,7 +78,7 @@ define Package/untangled-gl-mesh
   TITLE:=UnTangled Mesh Wi-Fi (backend)
   PROVIDES:=untangled-mesh
   CONFLICTS:=untangled-mesh
-  URL:=https://github.com/bidhata/untangled
+  URL:=https://github.com/CyberDoug/untangled-gl
   # Device-side helper for the Mesh Wi-Fi screen (which ships in the core UI and
   # degrades gracefully until this is installed). dawn = seamless 802.11r/k/v
   # roaming; umdns = mesh node discovery. For a WIRELESS 802.11s backhaul also
