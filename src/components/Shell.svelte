@@ -82,7 +82,7 @@
 <div class="app">
   <div class="brandbar">
     <div class="logo"><svg width="18" height="18" aria-hidden="true"><use href="#i-wifi" /></svg></div>
-    <div class="brand-txt"><b>UnTangled</b><span>Router&nbsp;UI</span></div>
+    <div class="brand-txt"><b>UnTangled&nbsp;GL</b><span>Travel Router UI</span></div>
   </div>
 
   <Topbar onMenu={() => (sidebarOpen = !sidebarOpen)} />

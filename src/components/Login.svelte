@@ -38,7 +38,7 @@
       <div class="auth-brand">
         <span class="logo"><Icon name="i-wifi" size={22} /></span>
         <span class="auth-brand-txt">
-          <b>UnTangled</b>
+          <b>UnTangled GL</b>
           <small>Router UI</small>
         </span>
       </div>

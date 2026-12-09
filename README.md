@@ -1,3 +1,11 @@
+> **This is UnTangled GL** — a fork of [UnTangled](https://github.com/bidhata/untangled)
+> tuned for **GL.iNet travel routers** (Slate AX and friends) running stock OpenWrt:
+> a GL-style *Internet* landing page (Repeater / Ethernet / Tethering / Cellular),
+> Travelmate-backed saved networks with priorities, WireGuard **Protect** with a
+> verified kill-switch and hotel captive-portal handling, and a least-privilege
+> rpcd ACL profile. Packages are named `untangled-gl*` and conflict with the
+> originals. Upstream docs below still apply unless noted in `FORK-PLAN.md`.
+
 <div align="center">
 
 <a href="https://bidhata.github.io/untangled/"><picture><source media="(prefers-color-scheme: dark)" srcset="site/logo-dark.svg"><img src="site/logo.svg" alt="UnTangled" width="420"></picture></a>
