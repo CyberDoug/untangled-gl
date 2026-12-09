@@ -234,10 +234,15 @@ export function mockCall(object: string, method: string, params: Record<string, 
     case 'file.read':
       if (params.path === '/proc/stat') return procStat();
       if (params.path === '/var/run/travelmate/trm_runtime.json') {
+        // Dev-only: `?captive=1` simulates a hotel captive portal (uplink up,
+        // travelmate netcheck failing) to exercise the honest topbar state.
+        const captive =
+          typeof location !== 'undefined' &&
+          new URLSearchParams(location.search).get('captive') === '1';
         return {
           data: JSON.stringify({
             data: {
-              travelmate_status: 'connected (net ok)',
+              travelmate_status: captive ? 'connected (net nok/20)' : 'connected (net ok)',
               travelmate_version: '2.1.2',
               station_id: 'radio0/MarriottBonvoy/9C:8C:D8:4D:1D:B0',
               station_mac: '2E:5C:B7:4F:26:C4',

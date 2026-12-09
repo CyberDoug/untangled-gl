@@ -21,6 +21,9 @@ import type { SavedUplink, UciSectionMap } from './travel/types';
 export interface TrmRuntime {
   status: string;
   connected: boolean;
+  /** Travelmate's active netcheck: true = real internet, false = connected
+   *  but walled (captive portal), undefined = not reported. */
+  netOk?: boolean;
   stationSsid?: string;
   stationBssid?: string;
   stationRadio?: string;
@@ -61,6 +64,7 @@ function parseRuntime(text: string): TrmRuntime | undefined {
     return {
       status,
       connected: /connected/.test(status),
+      netOk: /net ok/.test(status) ? true : /net nok/.test(status) ? false : undefined,
       stationRadio: radio || undefined,
       stationSsid: ssid && ssid !== '-' ? ssid : undefined,
       stationBssid: bssid && bssid !== '-' ? bssid : undefined,
@@ -111,6 +115,20 @@ export async function loadTravelmate(): Promise<TravelmateState> {
     runtime: rt?.data ? parseRuntime(rt.data) : undefined,
     raw: { radios, wifiIfaces, tmUplinks, globalSid: global?.['.name'] },
   };
+}
+
+/**
+ * Cheap poll for the topbar: travelmate's own netcheck verdict, one file
+ * read. Returns null when travelmate isn't installed/running (callers fall
+ * back to interface state alone).
+ */
+export async function repeaterNetCheck(): Promise<boolean | null> {
+  const rt = await call<{ data?: string }>('file', 'read', {
+    path: '/var/run/travelmate/trm_runtime.json',
+  }).catch(() => null);
+  if (!rt?.data) return null;
+  const parsed = parseRuntime(rt.data);
+  return parsed?.netOk ?? null;
 }
 
 /** Kick travelmate so it re-evaluates the uplink list. Best effort. */

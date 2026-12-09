@@ -4,6 +4,7 @@
   import { theme, toggleTheme, paletteOpen, session } from '../lib/stores';
   import { logout } from '../lib/ubus';
   import { getBoard, getWan } from '../lib/net';
+  import { repeaterNetCheck } from '../lib/travelmate';
 
   export let onMenu: () => void = () => {};
 
@@ -11,11 +12,15 @@
   let model = '';
   let firmware = '';
   let wanUp: boolean | null = null; // null = unknown (not yet loaded)
+  // Travelmate's active netcheck: an up uplink behind a hotel captive portal
+  // is "connected" but NOT online — say so instead of lying green.
+  let netOk: boolean | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
 
   async function refreshWan() {
     try {
       wanUp = (await getWan()).up;
+      netOk = await repeaterNetCheck();
     } catch {
       /* keep last known value */
     }
@@ -43,7 +48,7 @@
   <button class="tbtn" id="cmdBtn" on:click={() => paletteOpen.set(true)} aria-label="Search">
     <Icon name="i-search" /><span class="lbltxt">Search</span><kbd class="kbd">⌘K</kbd>
   </button>
-  <span class="pill"><span class="dot" class:down={wanUp === false}></span> {wanUp === null ? 'Checking…' : wanUp ? 'Internet online' : 'Internet offline'}</span>
+  <span class="pill"><span class="dot" class:down={wanUp === false || netOk === false}></span> {wanUp === null ? 'Checking…' : !wanUp ? 'Internet offline' : netOk === false ? 'Portal sign-in needed' : 'Internet online'}</span>
   <button class="tbtn icbtn" on:click={toggleTheme} aria-label="Toggle theme">
     <Icon name={$theme === 'dark' ? 'i-sun' : 'i-moon'} />
   </button>
