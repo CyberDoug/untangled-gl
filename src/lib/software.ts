@@ -91,7 +91,7 @@ function parseOpkg(out: string): Pkg[] {
   return pkgs;
 }
 
-async function listViaExec(): Promise<Pkg[] | null> {
+async function listViaExec(): Promise<{ mgr: 'apk' | 'opkg'; pkgs: Pkg[] } | null> {
   // Try apk first (25.12+ and snapshot), then fall back to opkg (23.05 / 24.10).
   // apk's installed flag is `--installed` on some builds and `-I` on others, so
   // try both forms before giving up.
@@ -99,19 +99,25 @@ async function listViaExec(): Promise<Pkg[] | null> {
     const apk = await exec('apk', args);
     if (apk) {
       const pkgs = parseApk(apk);
-      if (pkgs.length) return pkgs;
+      if (pkgs.length) return { mgr: 'apk', pkgs };
     }
   }
   const opkg = await exec('opkg', ['list-installed']);
   if (opkg) {
     const pkgs = parseOpkg(opkg);
-    if (pkgs.length) return pkgs;
+    if (pkgs.length) return { mgr: 'opkg', pkgs };
   }
   return null;
 }
 
+/** Installed-package index for feature preflights (travel: tether drivers). */
+export async function installedIndex(): Promise<{ mgr: 'apk' | 'opkg'; names: Set<string> } | null> {
+  const r = await listViaExec();
+  return r ? { mgr: r.mgr, names: new Set(r.pkgs.map((p) => p.name)) } : null;
+}
+
 export async function listPackages(): Promise<SoftwareList> {
-  const installed = await listViaExec();
+  const installed = (await listViaExec())?.pkgs ?? null;
   if (installed) {
     installed.sort((a, b) => {
       if (!!a.notable !== !!b.notable) return a.notable ? -1 : 1; // notable apps first

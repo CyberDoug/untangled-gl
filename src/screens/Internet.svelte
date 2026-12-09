@@ -16,6 +16,12 @@
     type TravelmateState,
   } from '../lib/travelmate';
   import { ENCRYPTION_CHOICES, UplinkInputSchema } from '../lib/travel/uplinks';
+  import {
+    getPreflight,
+    installModemDrivers,
+    installTetherDrivers,
+    type Preflight,
+  } from '../lib/preflight';
   import type { SavedUplink } from '../lib/travel/types';
 
   // The GL.iNet-style landing page: where is my internet coming from?
@@ -34,8 +40,25 @@
   let wanIface: IfaceInfo | null = null;
   let wanCarrier: boolean | null = null;
   let tetherIface: IfaceInfo | null = null;
+  let pf: Preflight | null = null;
   let loading = true;
   let busy = false;
+  let installing = false;
+
+  async function installDrivers(kind: 'tether' | 'modem') {
+    if (!pf) return;
+    installing = true;
+    try {
+      if (kind === 'tether') await installTetherDrivers(pf);
+      else await installModemDrivers(pf);
+      pf = await getPreflight();
+      toast('Drivers installed — plug the device in');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Driver install failed');
+    } finally {
+      installing = false;
+    }
+  }
 
   // Saved-networks editor state
   let showNetworks = false;
@@ -101,6 +124,8 @@
       ? ((await call<any>('network.device', 'status', { name: wanDev }).catch(() => null))?.carrier ?? null)
       : null;
     loading = false;
+    // Driver preflight is slower (runs the package manager) — fill in after.
+    pf = await getPreflight().catch(() => null);
   }
   onMount(load);
 
@@ -285,10 +310,26 @@
       {#if tetherIface?.up}
         {#if tetherIface.ip}<div class="kv"><span>IP address</span><span class="mono">{tetherIface.ip}</span></div>{/if}
         <div class="kv"><span>Device</span><span class="mono">{tetherIface.device}</span></div>
+      {:else if pf?.known && pf.tetherMissing.length === 0}
+        <p class="hint">Drivers are ready. Plug in your smartphone over USB and allow tethering on it.</p>
+      {:else if pf?.known}
+        <p class="hint">No tethering device found — and the drivers aren't installed yet.
+          Install them now, <b>while the router still has internet</b>: a phone can't provide
+          the connection needed to fetch its own driver.</p>
+        <div class="gc-meta">
+          <span class="statechip {pf.android.ready ? 'st-ok' : 'st-sched'}">Android {pf.android.ready ? '✓' : '—'}</span>
+          <span class="statechip {pf.iphone.ready ? 'st-ok' : 'st-sched'}">iPhone {pf.iphone.ready ? '✓' : '—'}</span>
+        </div>
       {:else}
-        <p class="hint">No tethering device found. Plug in your smartphone (USB) and allow tethering on it. iPhones and newer Androids need their driver packages installed first — do that while you still have internet.</p>
+        <p class="hint">No tethering device found. Plug in your smartphone (USB) and allow tethering on it.</p>
       {/if}
-      <div class="gc-meta" style="margin-top:auto"><button class="btn" on:click={() => go('software')}>Driver packages</button></div>
+      <div class="gc-meta" style="margin-top:auto">
+        {#if !tetherIface?.up && pf?.known && pf.tetherMissing.length}
+          <button class="btn primary" disabled={installing} on:click={() => installDrivers('tether')}>{installing ? 'Installing…' : 'Install drivers'}</button>
+        {:else}
+          <button class="btn" on:click={() => go('software')}>Driver packages</button>
+        {/if}
+      </div>
     </div>
 
     <!-- Cellular -->
@@ -297,8 +338,20 @@
         <b><Icon name="i-wifi" size={15} /> Cellular</b>
         <span class="statechip st-sched">no modem</span>
       </div>
-      <p class="hint">No modem device found. Plug in your USB modem to start. QMI/MBIM modems also need their driver packages and an APN set up.</p>
-      <div class="gc-meta" style="margin-top:auto"><button class="btn" on:click={() => go('software')}>Pre-set up</button></div>
+      {#if pf?.known && pf.modem.ready}
+        <p class="hint">Modem drivers are ready. Plug in your USB modem; QMI/MBIM setup (APN) comes next.</p>
+      {:else if pf?.known}
+        <p class="hint">No modem device found. QMI/MBIM USB modems need their driver packages — install them while the router still has internet.</p>
+      {:else}
+        <p class="hint">No modem device found. Plug in your USB modem to start.</p>
+      {/if}
+      <div class="gc-meta" style="margin-top:auto">
+        {#if pf?.known && !pf.modem.ready}
+          <button class="btn" disabled={installing} on:click={() => installDrivers('modem')}>{installing ? 'Installing…' : 'Pre-set up'}</button>
+        {:else}
+          <button class="btn" on:click={() => go('software')}>Pre-set up</button>
+        {/if}
+      </div>
     </div>
   </div>
 

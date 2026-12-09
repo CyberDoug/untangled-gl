@@ -220,6 +220,34 @@ export function mockUciCall(method: string, params: Record<string, unknown>): un
   }
 }
 
+// ---- package manager fixture (preflight / software screens) ----------------
+// Travel baseline: travelmate + WG present, tether/modem drivers NOT — so the
+// Internet screen's driver-preflight cards light up in dev.
+const mockInstalled = new Set<string>([
+  'travelmate', 'wireguard-tools', 'kmod-wireguard', 'luci-proto-wireguard',
+  'uhttpd', 'uhttpd-mod-ubus', 'rpcd', 'rpcd-mod-file', 'rpcd-mod-luci',
+  'rpcd-mod-iwinfo', 'dnsmasq', 'firewall4', 'untangled-gl',
+]);
+
+export function mockPkgExec(command: string, params: unknown[]): { code: number; stdout: string } {
+  const cmd = command.split('/').pop() ?? command;
+  const args = params.map(String);
+  if (cmd === 'apk' && (args.join(' ') === 'list --installed' || args.join(' ') === 'list -I')) {
+    return {
+      code: 0,
+      stdout: [...mockInstalled].map((n) => `${n}-1.0.0-r1 all {${n}} (GPL-2.0)`).join('\n'),
+    };
+  }
+  if (cmd === 'opkg' && args[0] === 'list-installed') {
+    return { code: 0, stdout: [...mockInstalled].map((n) => `${n} - 1.0.0-1`).join('\n') };
+  }
+  if ((cmd === 'apk' && args[0] === 'add') || (cmd === 'opkg' && args[0] === 'install')) {
+    for (const p of args.slice(1)) mockInstalled.add(p);
+    return { code: 0, stdout: 'OK (mock)' };
+  }
+  return { code: 0, stdout: '' };
+}
+
 // ---- luci.wireguard.getWgInstances fixture ---------------------------------
 // Any enabled travel WG interface reports a fresh handshake ~15 s old, so the
 // Protect flow can be exercised end-to-end in mock mode.
