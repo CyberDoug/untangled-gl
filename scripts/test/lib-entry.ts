@@ -9,3 +9,5 @@ export * as dualwan from '../../src/lib/dualwan';
 export * as ipv6 from '../../src/lib/ipv6';
 export * as usb from '../../src/lib/usb';
 export * as validate from '../../src/lib/validate';
+export * as travelmate from '../../src/lib/travelmate';
+export * as travelvpn from '../../src/lib/travelvpn';

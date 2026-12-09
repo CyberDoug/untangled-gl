@@ -31,6 +31,8 @@ sh "$HERE/router-boot.sh" "$N" "$P" "$IMG" || exit 1
 fail=0
 echo "--- library checks"
 node "$HERE/lib-checks.cjs" "$N" "$P" "$OUT/lib-bundle.cjs" || fail=1
+echo "--- travel checks"
+node "$HERE/travel-checks.cjs" "$N" "$P" "$OUT/lib-bundle.cjs" || fail=1
 echo "--- form validation (UI)"
 node "$HERE/ui-validation.cjs" "$N" "$P" || fail=1
 echo "--- UI regression checks"
