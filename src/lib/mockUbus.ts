@@ -12,8 +12,10 @@
 // This file is tree-shaken out of production builds since the guard is a
 // compile-time constant there.
 
+import { mockScan, mockUciCall, mockWgInstances } from './mockUci';
+
 // Dev-only: `?wan=10.122.5.9` on the URL simulates a CGNAT/private WAN address.
-const MOCK_WAN_IP = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('wan')) || '203.0.113.47';
+const MOCK_WAN_IP = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('wan')) || '172.20.1.246';
 
 export const MOCK_ENABLED =
   import.meta.env.DEV && import.meta.env.VITE_MOCK !== 'false';
@@ -112,15 +114,24 @@ function interfaceDump() {
   return {
     interface: [
       {
+        // Wired WAN: cable unplugged on a travel router — the Repeater is
+        // the live uplink (see trm_wwan below).
         interface: 'wan',
+        up: false,
+        proto: 'dhcp',
+        device: 'eth0',
+        uptime: 0
+      },
+      {
+        interface: 'trm_wwan',
         up: true,
         proto: 'dhcp',
-        l3_device: 'eth1',
-        device: 'eth1',
+        l3_device: 'phy0-sta0',
+        device: 'phy0-sta0',
         uptime: UPTIME,
-        'ipv4-address': [{ address: MOCK_WAN_IP, mask: 24 }],
-        'dns-server': ['1.1.1.1', '8.8.8.8'],
-        route: [{ target: '0.0.0.0', mask: 0, nexthop: '203.0.113.1' }]
+        'ipv4-address': [{ address: MOCK_WAN_IP, mask: 22 }],
+        'dns-server': ['172.20.0.1'],
+        route: [{ target: '0.0.0.0', mask: 0, nexthop: '172.20.0.1' }]
       },
       { interface: 'lan', up: true, proto: 'static', l3_device: 'br-lan', device: 'br-lan', uptime: UPTIME },
       { interface: 'loopback', up: true, proto: 'static', l3_device: 'lo', device: 'lo', uptime: UPTIME }
@@ -145,11 +156,27 @@ function dhcpLeases() {
   };
 }
 
-// Two radios; each advertises one interface we can "assoclist".
+// Two radios; each advertises one interface we can "assoclist". radio0 also
+// carries the Travelmate client (sta) uplink so travel screens see a live
+// repeater connection.
 function wirelessStatus() {
   return {
-    radio0: { config: { band: '5g', channel: 36 }, interfaces: [{ ifname: 'phy0-ap0' }] },
-    radio1: { config: { band: '2g', channel: 6 }, interfaces: [{ ifname: 'phy1-ap0' }] }
+    radio0: {
+      config: { band: '5g', channel: 36 },
+      interfaces: [
+        { ifname: 'phy0-ap0', config: { mode: 'ap', ssid: 'UnTangled-5G', network: ['lan'] } },
+        {
+          ifname: 'phy0-sta0',
+          section: 'trm_uplink1',
+          config: { mode: 'sta', ssid: 'MarriottBonvoy', network: ['trm_wwan'] },
+          iwinfo: { ssid: 'MarriottBonvoy', bssid: '9C:8C:D8:4D:1D:B0', signal: -52, channel: 36 }
+        }
+      ]
+    },
+    radio1: {
+      config: { band: '2g', channel: 6 },
+      interfaces: [{ ifname: 'phy1-ap0', config: { mode: 'ap', ssid: 'UnTangled', network: ['lan'] } }]
+    }
   };
 }
 
@@ -164,7 +191,22 @@ function assoclist(ifname: string) {
  *  don't model it (caller then gets an empty object, matching net.ts catches). */
 export function mockCall(object: string, method: string, params: Record<string, unknown>): unknown {
   const key = `${object}.${method}`;
+  if (object === 'uci') return mockUciCall(method, params);
   switch (key) {
+    case 'iwinfo.devices':
+      return { devices: ['radio0', 'radio1'] };
+    case 'iwinfo.scan':
+      return mockScan();
+    case 'luci.wireguard.getWgInstances':
+      return mockWgInstances();
+    case 'network.device.status':
+      // Wired WAN port: present but no cable (travel-router baseline).
+      return params.name === 'eth0'
+        ? { carrier: false, up: false, 'mac-address': '94:83:c4:0a:11:22' }
+        : {};
+    case 'file.exec':
+      // Granted init.d actions succeed silently in mock (travelmate etc.).
+      return { code: 0, stdout: '' };
     case 'session.login':
       return {
         ubus_rpc_session: 'mocksession0000000000000000000000',
@@ -190,7 +232,23 @@ export function mockCall(object: string, method: string, params: Record<string, 
     case 'iwinfo.assoclist':
       return assoclist(String(params.device ?? ''));
     case 'file.read':
-      return params.path === '/proc/stat' ? procStat() : {};
+      if (params.path === '/proc/stat') return procStat();
+      if (params.path === '/var/run/travelmate/trm_runtime.json') {
+        return {
+          data: JSON.stringify({
+            data: {
+              travelmate_status: 'connected (net ok)',
+              travelmate_version: '2.1.2',
+              station_id: 'radio0/MarriottBonvoy/9C:8C:D8:4D:1D:B0',
+              station_mac: '2E:5C:B7:4F:26:C4',
+              station_interface: 'trm_wwan',
+              faulty_stations: '',
+              last_run: '2026.12.09-01:10:12'
+            }
+          })
+        };
+      }
+      return {};
     default:
       // Unknown object: behave like NO_DATA so callers fall back gracefully.
       return {};
